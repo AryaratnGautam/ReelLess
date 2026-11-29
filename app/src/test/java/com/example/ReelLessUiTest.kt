@@ -145,10 +145,9 @@ class ReelLessUiTest {
     }
 
     @Test
-    fun browserScreen_showsRetryOnErrorNoticesAndSettingsTrigger() {
+    fun browserScreen_showsRetryOnErrorWithoutCustomOverlaysOrSettingsTrigger() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var retried = false
-        var openedSettings = false
         composeRule.setContent {
             ReelLessTheme {
                 BrowserScreenContent(
@@ -160,7 +159,7 @@ class ReelLessUiTest {
                         pendingExternalUrl = null,
                     ),
                     onRetryClick = { retried = true },
-                    onOpenSettings = { openedSettings = true },
+                    onOpenSettings = {},
                     onDismissBlockedNotice = {},
                     onConfirmExternalUrl = {},
                     onDismissExternalUrl = {},
@@ -172,11 +171,11 @@ class ReelLessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("browser_error_state").assertIsDisplayed()
-        composeRule.onNodeWithTag("blocked_reels_notice").assertIsDisplayed()
+        composeRule.onNodeWithTag("blocked_reels_notice").assertDoesNotExist()
+        composeRule.onNodeWithTag("open_settings_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("filter_warning_banner").assertDoesNotExist()
         composeRule.onNodeWithTag("browser_retry_button").performClick()
         assertTrue(retried)
-        composeRule.onNodeWithTag("open_settings_button").performClick()
-        assertTrue(openedSettings)
     }
 
     @Test
@@ -204,7 +203,7 @@ class ReelLessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("external_link_dialog").assertIsDisplayed()
-        composeRule.onNodeWithText("Open in browser").performClick()
+        composeRule.onNodeWithText("Open").performClick()
         assertEquals("https://example.com/", confirmedUrl)
     }
 

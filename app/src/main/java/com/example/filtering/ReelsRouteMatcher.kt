@@ -28,31 +28,29 @@ object ReelsRouteMatcher {
         "api",
         "oauth",
         "challenge",
+        "clips",
+        "audio",
+        "login",
+        "checkpoint",
     )
 
     fun isReelsOnlyPath(rawPath: String?): Boolean {
-        if (rawPath.isNullOrBlank()) return false
-
-        val pathOnly = rawPath
-            .substringBefore('?')
-            .substringBefore('#')
-            .trim()
-
-        val segments = pathOnly
-            .split('/')
-            .filter { it.isNotBlank() }
-            .map { it.lowercase(Locale.US) }
-
+        val segments = pathSegments(rawPath)
         if (segments.isEmpty()) return false
 
-        // Top-level `/reel`, `/reel/<shortcode>`, `/reels`, `/reels/...`
-        if (segments[0] == "reel" || segments[0] == "reels") {
+        // Top-level `/reel`, `/reel/<shortcode>`, `/reels`, `/reels/...`, `/clips/...`, `/audio/...`
+        if (segments[0] == "reel" || segments[0] == "reels" || segments[0] == "clips" || segments[0] == "audio") {
+            return true
+        }
+
+        // `/explore/reels` or `/explore/clips`
+        if (segments[0] == "explore" && segments.size >= 2 && (segments[1] == "reels" || segments[1] == "clips")) {
             return true
         }
 
         // Profile-scoped Reels tab `/<username>/reels` or `/<username>/reel/<shortcode>`
         if (segments.size >= 2 && segments[0] !in NON_USER_TOP_SEGMENTS) {
-            if (segments[1] == "reels") {
+            if (segments[1] == "reels" || segments[1] == "clips") {
                 return true
             }
             if (segments[1] == "reel" && segments.size >= 3) {
@@ -63,10 +61,42 @@ object ReelsRouteMatcher {
         return false
     }
 
+    /**
+     * Returns the single Reel shortcode if the path points to an individual Reel item
+     * (`/reel/<id>` or `/<user>/reel/<id>`), or null for feeds/tabs (`/reels`, `/reels/audio/...`).
+     */
+    fun extractSingleReelId(rawPath: String?): String? {
+        val segments = pathSegments(rawPath)
+        if (segments.size >= 2 && segments[0] == "reel") {
+            return segments[1]
+        }
+        if (segments.size >= 3 && segments[0] !in NON_USER_TOP_SEGMENTS && segments[1] == "reel") {
+            return segments[2]
+        }
+        return null
+    }
+
+    fun isDirectMessagePath(rawPath: String?): Boolean {
+        val segments = pathSegments(rawPath)
+        return segments.firstOrNull() == "direct"
+    }
+
     fun isReelsOnlyUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val uri = parseSafeUri(url) ?: return false
         return isReelsOnlyPath(uri.path)
+    }
+
+    private fun pathSegments(rawPath: String?): List<String> {
+        if (rawPath.isNullOrBlank()) return emptyList()
+        val pathOnly = rawPath
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim()
+        return pathOnly
+            .split('/')
+            .filter { it.isNotBlank() }
+            .map { it.lowercase(Locale.US) }
     }
 
     internal fun parseSafeUri(url: String): URI? {

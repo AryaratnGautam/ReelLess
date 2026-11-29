@@ -6,6 +6,7 @@ import java.util.Locale
 
 sealed interface NavigationDecision {
     data class AllowInWebView(val host: String) : NavigationDecision
+    data class AllowSingleDmReel(val host: String, val reelId: String) : NavigationDecision
     data class LoadSafeFallback(val url: String) : NavigationDecision
     data class RedirectReelToHome(val redirectUrl: String) : NavigationDecision
     data class OpenInExternalBrowser(val url: String) : NavigationDecision
@@ -99,6 +100,8 @@ object InstagramNavigationPolicy {
         url: String?,
         blockDirectReelsRoutes: Boolean,
         hasUserGesture: Boolean,
+        fromDirectContext: Boolean = false,
+        allowedSingleReelId: String? = null,
     ): NavigationDecision {
         if (url.isNullOrBlank()) {
             return NavigationDecision.RejectUnsafeUrl("Empty URL")
@@ -146,6 +149,10 @@ object InstagramNavigationPolicy {
         }
 
         if (blockDirectReelsRoutes && ReelsRouteMatcher.isReelsOnlyPath(uri.path)) {
+            val singleReelId = ReelsRouteMatcher.extractSingleReelId(uri.path)
+            if (singleReelId != null && (fromDirectContext || singleReelId == allowedSingleReelId)) {
+                return NavigationDecision.AllowSingleDmReel(host = host, reelId = singleReelId)
+            }
             return NavigationDecision.RedirectReelToHome("https://$host/")
         }
 

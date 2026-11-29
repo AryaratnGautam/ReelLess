@@ -33,14 +33,21 @@ object ReelsDetectionRules {
     const val SHELF_CLOSEST_SELECTOR =
         """section, [data-reelless-shelf]"""
 
-    /** JS snippet defining reusable multi-signal classifiers for navigation, feed, Explore, and profile. */
+    /** JS snippet defining reusable multi-signal classifiers for navigation, feed, Explore, Search, and profile. */
     internal val JS_CLASSIFIER_HELPERS: String = """
         var NON_USER_SEGMENTS = {
             p: true, stories: true, direct: true, explore: true,
             accounts: true, about: true, developer: true, legal: true,
             privacy: true, safety: true, api: true, oauth: true, challenge: true,
-            login: true, checkpoint: true
+            clips: true, audio: true, login: true, checkpoint: true
         };
+
+        function getPathSegments(rawPath) {
+            if (!rawPath || typeof rawPath !== "string") return [];
+            var clean = rawPath.split("?")[0].split("#")[0];
+            return clean.split("/").filter(function(s) { return s.length > 0; })
+                .map(function(s) { return s.toLowerCase(); });
+        }
 
         function isAuthPath(rawPath) {
             if (!rawPath || typeof rawPath !== "string") return false;
@@ -54,15 +61,29 @@ object ReelsDetectionRules {
                 clean.indexOf("/oauth") === 0;
         }
 
+        function isDirectPath(rawPath) {
+            var parts = getPathSegments(rawPath);
+            return parts.length > 0 && parts[0] === "direct";
+        }
+
+        function extractSingleReelId(rawPath) {
+            var parts = getPathSegments(rawPath);
+            if (parts.length >= 2 && parts[0] === "reel") {
+                return parts[1];
+            }
+            if (parts.length >= 3 && !NON_USER_SEGMENTS[parts[0]] && parts[1] === "reel") {
+                return parts[2];
+            }
+            return null;
+        }
+
         function isReelsPath(rawPath) {
-            if (!rawPath || typeof rawPath !== "string") return false;
-            var clean = rawPath.split("?")[0].split("#")[0];
-            var parts = clean.split("/").filter(function(s) { return s.length > 0; })
-                .map(function(s) { return s.toLowerCase(); });
+            var parts = getPathSegments(rawPath);
             if (parts.length === 0) return false;
-            if (parts[0] === "reel" || parts[0] === "reels") return true;
+            if (parts[0] === "reel" || parts[0] === "reels" || parts[0] === "clips" || parts[0] === "audio") return true;
+            if (parts[0] === "explore" && parts.length >= 2 && (parts[1] === "reels" || parts[1] === "clips")) return true;
             if (parts.length >= 2 && !NON_USER_SEGMENTS[parts[0]]) {
-                if (parts[1] === "reels") return true;
+                if (parts[1] === "reels" || parts[1] === "clips") return true;
                 if (parts[1] === "reel" && parts.length >= 3) return true;
             }
             return false;
@@ -85,13 +106,18 @@ object ReelsDetectionRules {
         function hasExactReelsAriaSignal(el) {
             if (!el || !el.getAttribute) return false;
             var aria = (el.getAttribute("aria-label") || "").trim().toLowerCase();
-            if (aria === "reels" || aria === "reel") return true;
+            if (aria === "reels" || aria === "reel" || aria === "clips") return true;
             if (el.querySelector) {
                 var svg = el.querySelector('svg[aria-label]');
                 if (svg) {
                     var svgLabel = (svg.getAttribute("aria-label") || "").trim().toLowerCase();
-                    if (svgLabel === "reels" || svgLabel === "reel") return true;
+                    if (svgLabel === "reels" || svgLabel === "reel" || svgLabel === "clips") return true;
                 }
+            }
+            var role = (el.getAttribute("role") || "").trim().toLowerCase();
+            if (role === "tab") {
+                var txt = (el.textContent || "").trim().toLowerCase();
+                if (txt === "reels" || txt === "reel" || txt === "clips" || txt === "audio") return true;
             }
             return false;
         }

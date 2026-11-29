@@ -3,14 +3,15 @@ package com.example.filtering
 import com.example.settings.FilterSettings
 
 /**
- * Builds origin-scoped JavaScript payloads for Reels filtering inside InstagramWebViewHost.
+ * Builds origin-scoped CSS & JavaScript payloads for Reels filtering inside InstagramWebViewHost.
  *
  * Covers:
- * - Navigation links, icons, and labels (sidebar + bottom bar + profile Reels tabs)
- * - Feed Reels cards and Reels-only suggested shelves
- * - Explore grid Reels tiles (while keeping ordinary `/p/` Explore tiles)
- * - Profile Reels tabs and Reels grid entries (while keeping ordinary posts & profile UI)
- * - SPA history monitoring + throttled single MutationObserver
+ * - Pre-paint CSS hiding for Reels nav/tabs + non-selectable UI text (preserving editable inputs)
+ * - Navigation links, icons, and labels (sidebar + bottom bar + Search/Explore/profile Reels tabs)
+ * - Feed Reels cards, Explore/Search Reels tiles, and Reels-only suggested shelves
+ * - DM Single-Reel mode: allows opening a friend-sent Reel from Direct Messages while locking
+ *   vertical scrolling, swipe-to-next, wheel, keyboard navigation, and next-reel feeds
+ * - Fast throttled single MutationObserver + SPA history monitoring
  * - Anti-loop direct Reel route redirection
  */
 object ReelsFilterScript {
@@ -67,6 +68,8 @@ object ReelsFilterScript {
                         hiddenCount: 0,
                         blockedRoutes: 0,
                         lastRedirectAt: 0,
+                        wasInDirect: false,
+                        allowedDmReelId: "",
                         lastError: ""
                     };
                 }
@@ -78,6 +81,40 @@ object ReelsFilterScript {
                 }
 
                 ${ReelsDetectionRules.JS_CLASSIFIER_HELPERS}
+
+                function isEditableTarget(node) {
+                    if (!node || !node.tagName) return false;
+                    var tag = node.tagName.toLowerCase();
+                    if (tag === "input" || tag === "textarea" || tag === "select") return true;
+                    if (node.isContentEditable) return true;
+                    return Boolean(node.closest && node.closest('[contenteditable="true"], [contenteditable=""]'));
+                }
+
+                function injectStealthStyles() {
+                    try {
+                        if (!document || !document.createElement) return;
+                        if (document.getElementById && document.getElementById("reelless-stealth-style")) return;
+                        var style = document.createElement("style");
+                        style.id = "reelless-stealth-style";
+                        style.textContent = [
+                            'html, body, body *:not(input):not(textarea):not([contenteditable="true"]):not([contenteditable=""]) { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }',
+                            'input, textarea, [contenteditable="true"], [contenteditable=""] { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }',
+                            'html:not([data-reelless-auth="true"]) nav a[href="/reels/"],',
+                            'html:not([data-reelless-auth="true"]) nav a[href^="/reels/"],',
+                            'html:not([data-reelless-auth="true"]) [role="navigation"] a[href="/reels/"],',
+                            'html:not([data-reelless-auth="true"]) [role="navigation"] a[href^="/reels/"],',
+                            'html:not([data-reelless-auth="true"]) [role="tablist"] a[href*="/reels"],',
+                            'html:not([data-reelless-auth="true"]) a[href^="/clips/"] { display: none !important; }',
+                            'html[data-reelless-dm-reel="true"], html[data-reelless-dm-reel="true"] body { overflow: hidden !important; overscroll-behavior-y: none !important; touch-action: pan-x pinch-zoom !important; }',
+                            'html[data-reelless-dm-reel="true"] main, html[data-reelless-dm-reel="true"] [role="main"] { overscroll-behavior-y: none !important; touch-action: pan-x pinch-zoom !important; }'
+                        ].join(" ");
+                        var root = document.head || document.documentElement;
+                        if (root && root.appendChild) {
+                            root.appendChild(style);
+                        }
+                    } catch (_e) {
+                    }
+                }
 
                 function isInsideNavigation(el) {
                     return Boolean(el.closest && el.closest('${ReelsDetectionRules.NAV_CONTAINER_SELECTOR}'));
@@ -201,10 +238,108 @@ object ReelsFilterScript {
                     return reelCount > 0 ? hideElement(shelf, "card") : false;
                 }
 
+                function getReferrerPathname() {
+                    try {
+                        if (!document || !document.referrer) return "";
+                        var u = new URL(document.referrer);
+                        return u.pathname || "";
+                    } catch (_e) {
+                        return "";
+                    }
+                }
+
+                function setDmReelFlag(active) {
+                    if (document.documentElement && document.documentElement.setAttribute) {
+                        if (active) {
+                            document.documentElement.setAttribute("data-reelless-dm-reel", "true");
+                        } else {
+                            document.documentElement.removeAttribute("data-reelless-dm-reel");
+                        }
+                    }
+                }
+
+                function setAuthFlag(active) {
+                    if (document.documentElement && document.documentElement.setAttribute) {
+                        if (active) {
+                            document.documentElement.setAttribute("data-reelless-auth", "true");
+                        } else {
+                            document.documentElement.removeAttribute("data-reelless-auth");
+                        }
+                    }
+                }
+
+                function lockSingleDmReelView(singleId) {
+                    setDmReelFlag(true);
+                    if (!document.querySelectorAll) return;
+
+                    // Hide Next/Previous Reel pager controls so the user cannot step to another Reel.
+                    var nextPrevControls = document.querySelectorAll(
+                        'button[aria-label*="Next" i], button[aria-label*="Previous" i], [role="button"][aria-label*="Next" i], [role="button"][aria-label*="Previous" i]'
+                    );
+                    for (var i = 0; i < nextPrevControls.length; i++) {
+                        var btn = nextPrevControls[i];
+                        var label = (btn.getAttribute("aria-label") || "").toLowerCase();
+                        if (label.indexOf("reel") >= 0 || label.indexOf("video") >= 0 || label === "next" || label === "previous") {
+                            hideElement(btn, "card");
+                        }
+                    }
+
+                    // Clamp vertical scroll containers holding the Reel video and hide sibling Reel slides.
+                    var videos = document.querySelectorAll("video");
+                    if (videos.length > 1) {
+                        for (var v = 1; v < videos.length; v++) {
+                            var slide = videos[v].closest("article, [data-reelless-card]") || videos[v].parentElement;
+                            if (slide && isSafeContainer(slide)) {
+                                hideElement(slide, "card");
+                            }
+                        }
+                    }
+                    var reelLinks = document.querySelectorAll('a[href*="/reel/"]');
+                    for (var r = 0; r < reelLinks.length; r++) {
+                        var rPath = resolveSameSitePathname(reelLinks[r].getAttribute("href"));
+                        var rId = extractSingleReelId(rPath);
+                        if (rId && rId !== singleId) {
+                            var card = findSmallestSafeCardContainer(reelLinks[r]);
+                            if (card) hideElement(card, "card");
+                        }
+                    }
+                }
+
                 function checkRouteAndRedirectIfNeeded() {
                     var cfg = window.__reellessConfig;
+                    var path = (window.location && window.location.pathname) || "/";
+
+                    if (isDirectPath(path)) {
+                        window.__reellessState.wasInDirect = true;
+                        window.__reellessState.allowedDmReelId = "";
+                        setDmReelFlag(false);
+                        return false;
+                    }
+
+                    if (!isReelsPath(path)) {
+                        window.__reellessState.wasInDirect = false;
+                        window.__reellessState.allowedDmReelId = "";
+                        setDmReelFlag(false);
+                        return false;
+                    }
+
+                    var singleId = extractSingleReelId(path);
+                    var refPath = getReferrerPathname();
+                    var fromDirect = Boolean(
+                        window.__reellessState.wasInDirect ||
+                        isDirectPath(refPath) ||
+                        (singleId && singleId === window.__reellessState.allowedDmReelId)
+                    );
+
+                    if (singleId && fromDirect) {
+                        window.__reellessState.wasInDirect = false;
+                        window.__reellessState.allowedDmReelId = singleId;
+                        lockSingleDmReelView(singleId);
+                        return false;
+                    }
+
+                    setDmReelFlag(false);
                     if (!cfg || !cfg.blockRoutes) return false;
-                    if (!isReelsPath(window.location.pathname)) return false;
 
                     var now = Date.now();
                     if (now - (window.__reellessState.lastRedirectAt || 0) < 800) {
@@ -218,14 +353,25 @@ object ReelsFilterScript {
 
                 function runFilterPass(forceReconcile) {
                     try {
+                        injectStealthStyles();
                         var cfg = window.__reellessConfig || { hideNav: true, hideCards: true, blockRoutes: true };
                         if (checkRouteAndRedirectIfNeeded()) return;
                         if (!document.body && !document.documentElement) return;
 
-                        // Never hide DOM elements on login, signup, 2FA, challenge, or OAuth flows.
-                        if (isAuthPath(window.location && window.location.pathname)) {
+                        var pathname = (window.location && window.location.pathname) || "/";
+                        if (isAuthPath(pathname)) {
+                            setAuthFlag(true);
                             restoreElements("nav");
                             restoreElements("card");
+                            window.__reellessState.initialized = true;
+                            window.__reellessState.lastError = "";
+                            return;
+                        }
+                        setAuthFlag(false);
+
+                        // Inside DM single-reel view, preserve the active clip & lock extra reels/scroll.
+                        if (window.__reellessState.allowedDmReelId && extractSingleReelId(pathname) === window.__reellessState.allowedDmReelId) {
+                            lockSingleDmReelView(window.__reellessState.allowedDmReelId);
                             window.__reellessState.initialized = true;
                             window.__reellessState.lastError = "";
                             return;
@@ -244,12 +390,18 @@ object ReelsFilterScript {
 
                         var newlyHidden = 0;
 
-                        // 1. Link-destination inspection across nav, feed, Explore, and profile tabs
+                        // 1. Link-destination inspection across nav, feed, Explore, Search, and profile tabs
                         var anchors = document.querySelectorAll("a[href]");
                         for (var i = 0; i < anchors.length; i++) {
                             var a = anchors[i];
                             var path = resolveSameSitePathname(a.getAttribute("href"));
                             if (!path || !isReelsPath(path)) continue;
+
+                            // Preserve Reel links inside active Direct Messages chat bubbles so friends'
+                            // shared clips remain clickable; single-reel scroll lock activates on open.
+                            if (isDirectPath(pathname) && !isInsideNavigation(a)) {
+                                continue;
+                            }
 
                             if (isInsideNavigation(a)) {
                                 if (cfg.hideNav) {
@@ -260,21 +412,19 @@ object ReelsFilterScript {
                                         newlyHidden++;
                                     }
                                 }
-                            } else {
-                                if (allowHideCards) {
-                                    if (maybeHidePureReelsShelf(a)) {
+                            } else if (allowHideCards) {
+                                if (maybeHidePureReelsShelf(a)) {
+                                    newlyHidden++;
+                                } else {
+                                    var cardTarget = findSmallestSafeCardContainer(a);
+                                    if (cardTarget && hideElement(cardTarget, "card")) {
                                         newlyHidden++;
-                                    } else {
-                                        var cardTarget = findSmallestSafeCardContainer(a);
-                                        if (cardTarget && hideElement(cardTarget, "card")) {
-                                            newlyHidden++;
-                                        }
                                     }
                                 }
                             }
                         }
 
-                        // 2. Secondary signal inside nav/tablists for icon/button-only Reels entries
+                        // 2. Secondary signal inside nav & Search/Profile tablists for icon/label-only Reels tabs
                         if (cfg.hideNav) {
                             var navControls = document.querySelectorAll(
                                 'nav [role="link"], nav [role="tab"], [role="navigation"] [role="link"], [role="tablist"] [role="tab"]'
@@ -286,6 +436,24 @@ object ReelsFilterScript {
                                     if (isSafeContainer(target) || target === ctrl) {
                                         if (hideElement(target, "nav")) newlyHidden++;
                                     }
+                                }
+                            }
+                        }
+
+                        // 3. Explore / Search grid tiles marked solely with Reels SVG icon badges
+                        if (allowHideCards && !isDirectPath(pathname)) {
+                            var reelBadges = document.querySelectorAll('svg[aria-label="Reels"], svg[aria-label="Clip"]');
+                            for (var k = 0; k < reelBadges.length; k++) {
+                                var badge = reelBadges[k];
+                                if (isInsideNavigation(badge)) continue;
+                                var tileAnchor = badge.closest && badge.closest("a[href]");
+                                if (tileAnchor) {
+                                    var tilePath = resolveSameSitePathname(tileAnchor.getAttribute("href"));
+                                    if (tilePath && (tilePath.indexOf("/p/") === 0 || tilePath.indexOf("/stories/") === 0)) {
+                                        continue;
+                                    }
+                                    var tileTarget = findSmallestSafeCardContainer(tileAnchor);
+                                    if (tileTarget && hideElement(tileTarget, "card")) newlyHidden++;
                                 }
                             }
                         }
@@ -308,18 +476,100 @@ object ReelsFilterScript {
                     setTimeout(function() {
                         scheduled = false;
                         runFilterPass(false);
-                    }, 120);
+                    }, 90);
                 }
 
                 function attachObservers() {
                     try {
+                        injectStealthStyles();
+
+                        // Capture DM clicks on /reel/<id>/ before SPA pushState updates location.pathname.
+                        if (!window.__reellessClickListenerAttached && document.addEventListener) {
+                            window.__reellessClickListenerAttached = true;
+                            document.addEventListener("click", function(evt) {
+                                var target = evt && evt.target;
+                                var anchor = target && target.closest ? target.closest("a[href]") : null;
+                                if (!anchor) return;
+                                var currentPath = (window.location && window.location.pathname) || "/";
+                                if (!isDirectPath(currentPath)) return;
+                                var clickedPath = resolveSameSitePathname(anchor.getAttribute("href"));
+                                var reelId = extractSingleReelId(clickedPath);
+                                if (reelId) {
+                                    window.__reellessState.wasInDirect = true;
+                                    window.__reellessState.allowedDmReelId = reelId;
+                                }
+                            }, true);
+                        }
+
+                        // Suppress long-press text selection and callouts outside editable inputs.
+                        if (!window.__reellessSelectionGuardAttached && document.addEventListener) {
+                            window.__reellessSelectionGuardAttached = true;
+                            document.addEventListener("selectstart", function(evt) {
+                                if (!isEditableTarget(evt && evt.target)) {
+                                    evt.preventDefault();
+                                }
+                            }, true);
+                            document.addEventListener("contextmenu", function(evt) {
+                                if (!isEditableTarget(evt && evt.target)) {
+                                    evt.preventDefault();
+                                }
+                            }, true);
+                        }
+
+                        // Lock vertical swipe/wheel/keyboard navigation inside DM Single-Reel mode.
+                        if (!window.__reellessScrollGuardAttached && document.addEventListener) {
+                            window.__reellessScrollGuardAttached = true;
+                            var touchStartY = 0;
+                            var isInDmReelLock = function() {
+                                return Boolean(
+                                    document.documentElement &&
+                                    document.documentElement.getAttribute("data-reelless-dm-reel") === "true"
+                                );
+                            };
+                            var isCommentSheetTarget = function(target) {
+                                var dlg = target && target.closest ? target.closest('[role="dialog"]') : null;
+                                return Boolean(dlg && (!dlg.querySelector || !dlg.querySelector("video")));
+                            };
+                            document.addEventListener("touchstart", function(evt) {
+                                if (evt && evt.touches && evt.touches.length > 0) {
+                                    touchStartY = evt.touches[0].clientY;
+                                }
+                            }, { capture: true, passive: true });
+                            document.addEventListener("touchmove", function(evt) {
+                                if (!isInDmReelLock() || isCommentSheetTarget(evt && evt.target)) return;
+                                if (evt && evt.touches && evt.touches.length > 0) {
+                                    var dy = Math.abs(evt.touches[0].clientY - touchStartY);
+                                    if (dy > 6 && evt.cancelable) {
+                                        evt.preventDefault();
+                                    }
+                                }
+                            }, { capture: true, passive: false });
+                            document.addEventListener("wheel", function(evt) {
+                                if (!isInDmReelLock() || isCommentSheetTarget(evt && evt.target)) return;
+                                if (evt && Math.abs(evt.deltaY || 0) > 0 && evt.cancelable) {
+                                    evt.preventDefault();
+                                }
+                            }, { capture: true, passive: false });
+                            document.addEventListener("keydown", function(evt) {
+                                if (!isInDmReelLock() || isEditableTarget(evt && evt.target)) return;
+                                var key = evt && evt.key;
+                                if (key === "ArrowDown" || key === "ArrowUp" || key === "PageDown" || key === "PageUp") {
+                                    evt.preventDefault();
+                                }
+                            }, true);
+                        }
+
                         if (!window.__reellessObserverAttached && typeof MutationObserver !== "undefined" && document.documentElement) {
                             window.__reellessObserverAttached = true;
                             var observer = new MutationObserver(function(mutations) {
                                 for (var i = 0; i < mutations.length; i++) {
-                                    if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
-                                        schedulePass();
-                                        return;
+                                    var added = mutations[i].addedNodes;
+                                    if (!added || added.length === 0) continue;
+                                    for (var j = 0; j < added.length; j++) {
+                                        if (added[j].nodeType === 1) {
+                                            schedulePass();
+                                            return;
+                                        }
                                     }
                                 }
                             });
@@ -331,21 +581,30 @@ object ReelsFilterScript {
                             var origPush = window.history.pushState;
                             var origReplace = window.history.replaceState;
                             window.history.pushState = function() {
+                                var prevPath = (window.location && window.location.pathname) || "/";
+                                if (isDirectPath(prevPath)) {
+                                    window.__reellessState.wasInDirect = true;
+                                }
                                 var res = origPush.apply(this, arguments);
-                                schedulePass();
+                                runFilterPass(false);
                                 return res;
                             };
                             window.history.replaceState = function() {
+                                var prevPath = (window.location && window.location.pathname) || "/";
+                                if (isDirectPath(prevPath)) {
+                                    window.__reellessState.wasInDirect = true;
+                                }
                                 var res = origReplace.apply(this, arguments);
-                                schedulePass();
+                                runFilterPass(false);
                                 return res;
                             };
-                            window.addEventListener("popstate", schedulePass);
+                            window.addEventListener("popstate", function() { runFilterPass(false); });
                         }
                     } catch (_err) {
                     }
                 }
 
+                injectStealthStyles();
                 if (document.readyState === "loading") {
                     document.addEventListener("DOMContentLoaded", function() {
                         attachObservers();

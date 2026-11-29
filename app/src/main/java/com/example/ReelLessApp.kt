@@ -12,22 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import com.example.browser.BrowserViewModel
 import com.example.browser.InstagramWebViewHost
 import com.example.diagnostics.DiagnosticsRepository
-import com.example.navigation.InstagramRoute
-import com.example.navigation.PrivacyRoute
-import com.example.navigation.SettingsRoute
 import com.example.settings.SettingsLoadState
 import com.example.settings.SettingsRepository
 import com.example.settings.SettingsViewModel
 import com.example.ui.browser.BrowserScreen
-import com.example.ui.disclosure.FirstLaunchDisclosure
-import com.example.ui.privacy.PrivacyScreen
-import com.example.ui.settings.SettingsScreen
 
 /**
  * Holds session-scoped dependencies across configuration changes and cleans up the WebView
@@ -68,10 +59,8 @@ fun ReelLessApp(
     )
 
     val loadState by settingsViewModel.loadState.collectAsStateWithLifecycle()
-    val diagnosticsState by container.diagnosticsRepository.state.collectAsStateWithLifecycle()
-    val settingsStatusMessage by settingsViewModel.statusMessage.collectAsStateWithLifecycle()
 
-    when (val readyState = loadState) {
+    when (loadState) {
         is SettingsLoadState.Loading -> {
             Box(
                 modifier = Modifier
@@ -81,60 +70,10 @@ fun ReelLessApp(
         }
 
         is SettingsLoadState.Ready -> {
-            if (!readyState.settings.hasCompletedOnboarding) {
-                FirstLaunchDisclosure(
-                    onContinue = { settingsViewModel.completeOnboarding() },
-                )
-            } else {
-                val navController = rememberNavController()
-                NavHost(
-                    navController = navController,
-                    startDestination = InstagramRoute,
-                ) {
-                    composable<InstagramRoute> {
-                        BrowserScreen(
-                            viewModel = browserViewModel,
-                            onOpenSettings = {
-                                navController.navigate(SettingsRoute) {
-                                    launchSingleTop = true
-                                }
-                            },
-                        )
-                    }
-
-                    composable<SettingsRoute> {
-                        SettingsScreen(
-                            settings = readyState.settings,
-                            diagnostics = diagnosticsState,
-                            statusMessage = settingsStatusMessage,
-                            onConsumeStatusMessage = settingsViewModel::consumeStatusMessage,
-                            onFilteringEnabledChanged = settingsViewModel::setFilteringEnabled,
-                            onHideNavChanged = settingsViewModel::setHideReelsNavigation,
-                            onHideCardsChanged = settingsViewModel::setHideReelsCards,
-                            onBlockRoutesChanged = settingsViewModel::setBlockDirectReelsRoutes,
-                            onShowNoticeChanged = settingsViewModel::setShowBlockedNotice,
-                            onReloadInstagram = {
-                                settingsViewModel.reloadInstagram()
-                                navController.popBackStack(InstagramRoute, inclusive = false)
-                            },
-                            onClearCache = settingsViewModel::clearWebsiteCache,
-                            onClearCookiesAndSession = settingsViewModel::clearWebsiteCookiesAndSession,
-                            onOpenPrivacy = {
-                                navController.navigate(PrivacyRoute) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-
-                    composable<PrivacyRoute> {
-                        PrivacyScreen(
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                }
-            }
+            BrowserScreen(
+                viewModel = browserViewModel,
+                onOpenSettings = {},
+            )
         }
     }
 }

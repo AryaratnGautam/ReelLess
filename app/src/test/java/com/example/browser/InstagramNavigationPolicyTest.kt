@@ -177,4 +177,43 @@ class InstagramNavigationPolicyTest {
             ) is NavigationDecision.RejectUnsafeUrl
         )
     }
+
+    @Test
+    fun `allows single reel opened from direct messages and blocks scrolling to another reel`() {
+        val dmSingleReel = InstagramNavigationPolicy.evaluateTopLevelNavigation(
+            url = "https://www.instagram.com/reel/FriendReel1/",
+            blockDirectReelsRoutes = true,
+            hasUserGesture = true,
+            fromDirectContext = true,
+            allowedSingleReelId = null,
+        )
+        assertEquals(
+            NavigationDecision.AllowSingleDmReel("www.instagram.com", "friendreel1"),
+            dmSingleReel,
+        )
+
+        val nextReelAttempt = InstagramNavigationPolicy.evaluateTopLevelNavigation(
+            url = "https://www.instagram.com/reel/NextRandomReel2/",
+            blockDirectReelsRoutes = true,
+            hasUserGesture = false,
+            fromDirectContext = false,
+            allowedSingleReelId = "friendreel1",
+        )
+        assertEquals(
+            NavigationDecision.RedirectReelToHome("https://www.instagram.com/"),
+            nextReelAttempt,
+        )
+
+        val reelsTabFromDm = InstagramNavigationPolicy.evaluateTopLevelNavigation(
+            url = "https://www.instagram.com/reels/",
+            blockDirectReelsRoutes = true,
+            hasUserGesture = true,
+            fromDirectContext = true,
+            allowedSingleReelId = null,
+        )
+        assertEquals(
+            NavigationDecision.RedirectReelToHome("https://www.instagram.com/"),
+            reelsTabFromDm,
+        )
+    }
 }

@@ -3,11 +3,13 @@ package com.example.browser
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -30,7 +32,9 @@ import com.example.diagnostics.DiagnosticsRepository
 import com.example.diagnostics.FilterInitStatus
 import com.example.diagnostics.OriginStatus
 import com.example.filtering.ReelsFilterScript
+import com.example.filtering.ReelsRouteMatcher
 import com.example.settings.FilterSettings
+import java.net.URI
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,6 +97,8 @@ class InstagramWebViewHost(
     private var rendererCrashCount: Int = 0
     private var lastKnownJsBlockedCount: Int = 0
     private var lastNativeRedirectMs: Long = 0L
+    private var wasInDirectMessages: Boolean = false
+    private var allowedSingleDmReelId: String? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
 
     private val _snapshot = MutableStateFlow(WebViewSessionSnapshot())
@@ -282,6 +288,10 @@ class InstagramWebViewHost(
                 engineVersion = ReelsFilterScript.FILTER_ENGINE_VERSION,
             )
 
+            val isNightMode =
+                (contextWrapper.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+
             val created = WebView(contextWrapper).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -289,12 +299,18 @@ class InstagramWebViewHost(
                 )
                 isFocusable = true
                 isFocusableInTouchMode = true
-                setBackgroundColor(Color.WHITE)
+                scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
+                setBackgroundColor(if (isNightMode) Color.BLACK else Color.WHITE)
+                setOnLongClickListener { view ->
+                    val hitType = (view as? WebView)?.hitTestResult?.type
+                    hitType != WebView.HitTestResult.EDIT_TEXT_TYPE
+                }
 
                 settings.apply {
-                    // JavaScript and DOM storage are required by Instagram's web application.
+                    // JavaScript, DOM storage, and HTTP cache for fast native-like Instagram loading.
                     javaScriptEnabled = true
                     domStorageEnabled = true
+                    cacheMode = WebSettings.LOAD_DEFAULT
 
                     // Use a standard mobile Chrome User-Agent without the '; wv)' embedded WebView
                     // marker so Instagram/Meta web login and SSO do not break or trigger app walls.
@@ -437,19 +453,41 @@ class InstagramWebViewHost(
                     return false
                 }
 
+                val currentPath = extractPathSafely(view?.url)
+                val fromDirect = wasInDirectMessages || ReelsRouteMatcher.isDirectMessagePath(currentPath)
+
                 return when (
                     val decision = InstagramNavigationPolicy.evaluateTopLevelNavigation(
                         url = targetUrl,
                         blockDirectReelsRoutes = currentSettings.effectiveBlockRoutes,
                         hasUserGesture = request?.hasGesture() == true,
+                        fromDirectContext = fromDirect,
+                        allowedSingleReelId = allowedSingleDmReelId,
                     )
                 ) {
-                    is NavigationDecision.AllowInWebView -> false
+                    is NavigationDecision.AllowInWebView -> {
+                        val targetPath = extractPathSafely(targetUrl)
+                        if (ReelsRouteMatcher.isDirectMessagePath(targetPath)) {
+                            wasInDirectMessages = true
+                            allowedSingleDmReelId = null
+                        } else if (!ReelsRouteMatcher.isReelsOnlyPath(targetPath)) {
+                            wasInDirectMessages = false
+                            allowedSingleDmReelId = null
+                        }
+                        false
+                    }
+                    is NavigationDecision.AllowSingleDmReel -> {
+                        wasInDirectMessages = false
+                        allowedSingleDmReelId = decision.reelId
+                        false
+                    }
                     is NavigationDecision.LoadSafeFallback -> {
                         view?.post { view.loadUrl(decision.url) }
                         true
                     }
                     is NavigationDecision.RedirectReelToHome -> {
+                        wasInDirectMessages = false
+                        allowedSingleDmReelId = null
                         onReelRouteRedirected(view, decision.redirectUrl)
                         true
                     }
@@ -478,7 +516,7 @@ class InstagramWebViewHost(
                     it.copy(
                         isLoading = true,
                         error = null,
-                        filterWarning = if (authHost != null) false else it.filterWarning,
+                        filterWarning = false,
                         rendererUnresponsive = false,
                         currentAllowedHost = allowedHost ?: authHost,
                         canGoBack = view?.canGoBack() ?: false,
@@ -507,15 +545,31 @@ class InstagramWebViewHost(
                     url = url,
                     blockDirectReelsRoutes = currentSettings.effectiveBlockRoutes,
                     hasUserGesture = true,
+                    fromDirectContext = wasInDirectMessages,
+                    allowedSingleReelId = allowedSingleDmReelId,
                 )
-                if (decision is NavigationDecision.RedirectReelToHome) {
-                    onReelRouteRedirected(targetView, decision.redirectUrl)
-                } else if (allowedHost != null) {
-                    targetView.evaluateJavascript(
-                        ReelsFilterScript.buildUpdateConfigScript(currentSettings),
-                    ) { result ->
-                        if (result == "true") {
-                            refreshDiagnosticsFromPage(targetView)
+                when (decision) {
+                    is NavigationDecision.RedirectReelToHome -> {
+                        wasInDirectMessages = false
+                        allowedSingleDmReelId = null
+                        onReelRouteRedirected(targetView, decision.redirectUrl)
+                    }
+                    is NavigationDecision.AllowSingleDmReel -> {
+                        wasInDirectMessages = false
+                        allowedSingleDmReelId = decision.reelId
+                        targetView.evaluateJavascript(
+                            ReelsFilterScript.buildUpdateConfigScript(currentSettings),
+                            null,
+                        )
+                    }
+                    else -> {
+                        val path = extractPathSafely(url)
+                        if (ReelsRouteMatcher.isDirectMessagePath(path)) {
+                            wasInDirectMessages = true
+                            allowedSingleDmReelId = null
+                        } else if (!ReelsRouteMatcher.isReelsOnlyPath(path)) {
+                            wasInDirectMessages = false
+                            allowedSingleDmReelId = null
                         }
                     }
                 }
@@ -531,7 +585,7 @@ class InstagramWebViewHost(
                     it.copy(
                         isLoading = false,
                         progress = 100,
-                        filterWarning = if (authHost != null) false else it.filterWarning,
+                        filterWarning = false,
                         currentAllowedHost = allowedHost ?: authHost,
                         canGoBack = targetView.canGoBack(),
                     )
@@ -555,11 +609,7 @@ class InstagramWebViewHost(
                         refreshDiagnosticsFromPage(targetView, usedFallback = true)
                     }
                 } else {
-                    targetView.evaluateJavascript(
-                        ReelsFilterScript.buildUpdateConfigScript(currentSettings),
-                    ) {
-                        refreshDiagnosticsFromPage(targetView, usedFallback = false)
-                    }
+                    diagnosticsRepository.recordFilterInitStatus(FilterInitStatus.DocumentStartActive)
                 }
             }
 
@@ -714,6 +764,11 @@ class InstagramWebViewHost(
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun extractPathSafely(url: String?): String? {
+        if (url.isNullOrBlank()) return null
+        return runCatching { URI(url.trim()).path }.getOrNull()
     }
 
     private companion object {

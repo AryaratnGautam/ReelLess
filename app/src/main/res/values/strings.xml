@@ -1,35 +1,35 @@
 <resources>
-    <string name="app_name">ReelLess</string>
+    <string name="app_name">Instagram</string>
 
     <!-- Common -->
     <string name="cd_back">Navigate back</string>
-    <string name="cd_settings">Open ReelLess settings</string>
-    <string name="cd_dismiss">Dismiss notice</string>
-    <string name="cd_app_emblem">ReelLess emblem</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_dismiss">Dismiss</string>
+    <string name="cd_app_emblem">Instagram</string>
 
-    <!-- First-launch disclosure (shown once) -->
-    <string name="disclosure_title">Welcome to ReelLess</string>
-    <string name="disclosure_subtitle">An unofficial, distraction-reduced web companion for Instagram.</string>
-    <string name="disclosure_body_affiliation">ReelLess displays Instagram\u2019s website (www.instagram.com) inside a dedicated Android WebView and hides identifiable Reels elements locally on your device. It is an independent utility and is not affiliated with, endorsed by, or sponsored by Meta or Instagram.</string>
-    <string name="disclosure_body_privacy">Your Instagram sign-in and account data are handled solely by Instagram\u2019s website. ReelLess never collects passwords, browsing history, analytics, or ads, and stores filter preferences only on this device.</string>
-    <string name="disclosure_continue">Continue to Instagram</string>
+    <!-- Legacy strings retained for non-foreground resource integrity -->
+    <string name="disclosure_title">Welcome to Instagram</string>
+    <string name="disclosure_subtitle">Instagram mobile experience.</string>
+    <string name="disclosure_body_affiliation">Instagram web experience.</string>
+    <string name="disclosure_body_privacy">Account data and sign-in are handled directly by Instagram.</string>
+    <string name="disclosure_continue">Continue</string>
 
     <!-- Direct WebView / Instagram experience -->
-    <string name="browser_blocked_notice">Reels are hidden in ReelLess</string>
-    <string name="browser_filter_warning">Reels filtering may be limited on this page</string>
-    <string name="browser_renderer_unresponsive">Instagram page became unresponsive. Tap Reload in Settings or wait.</string>
-    <string name="browser_open_external">Open in external browser (unfiltered)</string>
+    <string name="browser_blocked_notice">Unavailable</string>
+    <string name="browser_filter_warning">Page display limited</string>
+    <string name="browser_renderer_unresponsive">Page became unresponsive. Tap Retry to reload.</string>
+    <string name="browser_open_external">Open in browser</string>
     <string name="browser_error_title">Could not load Instagram</string>
-    <string name="browser_error_timeout">Loading Instagram timed out. Check your connection and try again.</string>
-    <string name="browser_error_webview_init">Android System WebView could not be initialized on this device.</string>
-    <string name="browser_error_renderer_crashed">The WebView renderer stopped repeatedly while loading this page.</string>
+    <string name="browser_error_timeout">Couldn\u2019t refresh feed. Check your connection and try again.</string>
+    <string name="browser_error_webview_init">Unable to start web component on this device.</string>
+    <string name="browser_error_renderer_crashed">Page stopped responding while loading.</string>
     <string name="browser_error_retry">Retry</string>
     <string name="browser_error_settings">Settings</string>
-    <string name="browser_external_dialog_title">Open external link?</string>
-    <string name="browser_external_dialog_body">This link goes outside instagram.com and will open in your device\u2019s browser. Content outside ReelLess is not filtered.</string>
-    <string name="browser_external_dialog_confirm">Open in browser</string>
-    <string name="browser_external_dialog_cancel">Stay in ReelLess</string>
-    <string name="browser_login_limit_note">Instagram controls embedded WebView sign-in. If sign-in is restricted on this device, opening Instagram in your external browser is unfiltered.</string>
+    <string name="browser_external_dialog_title">Open link in browser?</string>
+    <string name="browser_external_dialog_body">This external link will open in your default browser.</string>
+    <string name="browser_external_dialog_confirm">Open</string>
+    <string name="browser_external_dialog_cancel">Cancel</string>
+    <string name="browser_login_limit_note">If sign-in hits a restriction, you can also open the page in your browser.</string>
 
     <!-- Settings screen -->
     <string name="settings_title">ReelLess Settings</string>

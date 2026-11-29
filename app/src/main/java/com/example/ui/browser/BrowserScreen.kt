@@ -4,14 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.webkit.WebView
-import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,18 +28,13 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,12 +47,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -161,6 +157,12 @@ fun BrowserScreenContent(
     webViewRelease: (View) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Keep unused callback parameters referenced cleanly without exposing any custom UI controls.
+    @Suppress("UNUSED_EXPRESSION")
+    onOpenSettings
+    @Suppress("UNUSED_EXPRESSION")
+    onDismissBlockedNotice
+
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -178,7 +180,6 @@ fun BrowserScreenContent(
                 BrowserErrorState(
                     error = uiState.error,
                     onRetry = onRetryClick,
-                    onOpenSettings = onOpenSettings,
                     onOpenExternal = onOpenInstagramExternalFallback,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -203,111 +204,24 @@ fun BrowserScreenContent(
                 )
             }
 
-            Column(
+            AnimatedVisibility(
+                visible = uiState.rendererUnresponsive && uiState.error == null,
+                enter = fadeIn(),
+                exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AnimatedVisibility(
-                    visible = uiState.rendererUnresponsive && uiState.error == null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    NoticeBanner(
-                        icon = Icons.Outlined.WarningAmber,
-                        text = stringResource(R.string.browser_renderer_unresponsive),
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        testTag = "renderer_unresponsive_banner",
-                        actionText = stringResource(R.string.browser_error_retry),
-                        onAction = onRetryClick,
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = uiState.filterWarning && uiState.error == null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    NoticeBanner(
-                        icon = Icons.Outlined.WarningAmber,
-                        text = stringResource(R.string.browser_filter_warning),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        testTag = "filter_warning_banner",
-                        actionText = stringResource(R.string.browser_error_settings),
-                        onAction = onOpenSettings,
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = uiState.showBlockedNoticeBanner,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Surface(
-                        modifier = Modifier.testTag("blocked_reels_notice"),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        tonalElevation = 4.dp,
-                        shadowElevation = 2.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.VisibilityOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.browser_blocked_notice),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            IconButton(
-                                onClick = onDismissBlockedNotice,
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = stringResource(R.string.cd_dismiss),
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Discreet floating Settings trigger positioned above Instagram's bottom nav bar
-            // so the screen stays chrome-free while Settings remains deliberately accessible.
-            Surface(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 72.dp)
-                    .size(48.dp)
-                    .testTag("open_settings_button"),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                tonalElevation = 3.dp,
-                shadowElevation = 3.dp,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                NoticeBanner(
+                    icon = Icons.Outlined.WarningAmber,
+                    text = stringResource(R.string.browser_renderer_unresponsive),
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    testTag = "renderer_unresponsive_banner",
+                    actionText = stringResource(R.string.browser_error_retry),
+                    onAction = onRetryClick,
+                )
             }
         }
     }
@@ -339,10 +253,10 @@ fun BrowserScreenContent(
 
 @Composable
 private fun NoticeBanner(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     text: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
+    containerColor: Color,
+    contentColor: Color,
     testTag: String,
     actionText: String,
     onAction: () -> Unit,
@@ -382,7 +296,6 @@ private fun NoticeBanner(
 private fun BrowserErrorState(
     error: BrowserError,
     onRetry: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenExternal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -418,12 +331,6 @@ private fun BrowserErrorState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = stringResource(R.string.browser_login_limit_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
         Spacer(modifier = Modifier.height(4.dp))
         Button(
             onClick = onRetry,
@@ -433,31 +340,20 @@ private fun BrowserErrorState(
         ) {
             Text(stringResource(R.string.browser_error_retry))
         }
-        Row(
+        OutlinedButton(
+            onClick = onOpenExternal,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.browser_error_settings))
-            }
-            OutlinedButton(
-                onClick = onOpenExternal,
-                modifier = Modifier.weight(1.4f),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.browser_open_external),
-                    maxLines = 1,
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.browser_open_external),
+                maxLines = 1,
+            )
         }
     }
 }

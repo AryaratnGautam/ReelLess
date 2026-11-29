@@ -70,6 +70,7 @@ class HtmlFixtureFilterTest {
             function makeEl(tag, attrs, parent) {
                 var el = {
                     tagName: tag.toUpperCase(),
+                    nodeType: 1,
                     _attrs: Object.assign({}, attrs || {}),
                     children: [],
                     parentElement: parent || null,
@@ -481,6 +482,178 @@ class HtmlFixtureFilterTest {
             assertTrue(output.contains("\"presentationHidden\":false"))
         } finally {
             rootTemp.delete()
+        }
+    }
+
+    @Test
+    fun `filter engine locks dm single reel scrolling hides search reels tabs and blocks text selection`() {
+        val nodeBinary = runCatching {
+            val p = ProcessBuilder("node", "--version").start()
+            if (p.waitFor() == 0) "node" else null
+        }.getOrNull() ?: return
+
+        val filterJs = ReelsFilterScript.buildDocumentStartScript(FilterSettings())
+        val harness = """
+            function makeNode(tag, attrs, parent, textContent) {
+                var el = {
+                    tagName: tag.toUpperCase(),
+                    nodeType: 1,
+                    _attrs: Object.assign({}, attrs || {}),
+                    children: [],
+                    parentElement: parent || null,
+                    textContent: textContent || "",
+                    isContentEditable: false,
+                    style: {
+                        display: "",
+                        setProperty: function(k, v) { if (k === "display") this.display = v; },
+                        removeProperty: function(k) { if (k === "display") this.display = ""; }
+                    },
+                    getAttribute: function(k) { return this._attrs.hasOwnProperty(k) ? this._attrs[k] : null; },
+                    setAttribute: function(k, v) { this._attrs[k] = String(v); },
+                    hasAttribute: function(k) { return this._attrs.hasOwnProperty(k); },
+                    removeAttribute: function(k) { delete this._attrs[k]; },
+                    appendChild: function(child) { child.parentElement = this; this.children.push(child); return child; },
+                    closest: function(sel) {
+                        var sels = sel.split(",").map(function(s) { return s.trim().toLowerCase(); });
+                        var cur = this;
+                        while (cur) {
+                            for (var i = 0; i < sels.length; i++) {
+                                if (matches(cur, sels[i])) return cur;
+                            }
+                            cur = cur.parentElement;
+                        }
+                        return null;
+                    },
+                    querySelector: function(sel) {
+                        var list = this.querySelectorAll(sel);
+                        return list.length ? list[0] : null;
+                    },
+                    querySelectorAll: function(sel) {
+                        var out = [];
+                        var sels = sel.split(",").map(function(s) { return s.trim().toLowerCase(); });
+                        function walk(n) {
+                            for (var i = 0; i < n.children.length; i++) {
+                                var c = n.children[i];
+                                for (var j = 0; j < sels.length; j++) {
+                                    if (matches(c, sels[j])) { out.push(c); break; }
+                                }
+                                walk(c);
+                            }
+                        }
+                        walk(this);
+                        return out;
+                    }
+                };
+                if (parent) parent.children.push(el);
+                return el;
+            }
+            function matches(c, s) {
+                if (s === "a[href]") return c.tagName === "A" && c.hasAttribute("href");
+                if (s === "video") return c.tagName === "VIDEO";
+                if (s === "article") return c.tagName === "ARTICLE";
+                if (s === '[data-reelless-card]') return c.hasAttribute("data-reelless-card");
+                if (s === '[role="tablist"] [role="tab"]') return c.getAttribute("role") === "tab" && c.closest('[role="tablist"]');
+                if (s === '[role="tablist"]') return c.getAttribute("role") === "tablist";
+                if (s === '[role="tab"]') return c.getAttribute("role") === "tab";
+                if (s === 'button[aria-label*="next" i]') return c.tagName === "BUTTON" && ((c.getAttribute("aria-label") || "").toLowerCase().indexOf("next") >= 0);
+                if (s === '[role="dialog"]') return c.getAttribute("role") === "dialog";
+                if (s === '[contenteditable="true"]') return c.getAttribute("contenteditable") === "true";
+                return false;
+            }
+
+            var htmlEl = makeNode("html", {}, null);
+            var headEl = makeNode("head", {}, htmlEl);
+            var body = makeNode("body", {}, htmlEl);
+            var main = makeNode("main", {}, body);
+            var captionP = makeNode("p", {}, main, "Friend caption");
+            var dmInput = makeNode("input", { type: "text" }, main);
+            var tabList = makeNode("div", { role: "tablist" }, main);
+            var searchReelsTab = makeNode("div", { role: "tab" }, tabList, "Reels");
+
+            var video1Wrap = makeNode("article", {}, main);
+            makeNode("video", {}, video1Wrap);
+            var video2Wrap = makeNode("article", {}, main);
+            makeNode("video", {}, video2Wrap);
+            var nextBtn = makeNode("button", { "aria-label": "Next Reel" }, main);
+
+            var listeners = {};
+            global.window = {
+                location: {
+                    protocol: "https:",
+                    hostname: "www.instagram.com",
+                    origin: "https://www.instagram.com",
+                    pathname: "/reel/FriendClip1/",
+                    replace: function() {}
+                },
+                addEventListener: function() {},
+                history: { pushState: function() {}, replaceState: function() {} }
+            };
+            global.document = {
+                readyState: "complete",
+                referrer: "https://www.instagram.com/direct/t/123456/",
+                documentElement: htmlEl,
+                head: headEl,
+                body: body,
+                createElement: function(tag) { return makeNode(tag, {}, null); },
+                getElementById: function(id) {
+                    return headEl.children.find(function(c) { return c.id === id || c.getAttribute("id") === id; }) || null;
+                },
+                querySelector: function(sel) { return body.querySelector(sel); },
+                querySelectorAll: function(sel) { return body.querySelectorAll(sel); },
+                addEventListener: function(name, fn) { listeners[name] = fn; }
+            };
+
+            $filterJs
+
+            var selectBlockedOnCaption = false;
+            listeners["selectstart"]({ target: captionP, preventDefault: function() { selectBlockedOnCaption = true; } });
+            var selectAllowedOnInput = true;
+            listeners["selectstart"]({ target: dmInput, preventDefault: function() { selectAllowedOnInput = false; } });
+            var wheelBlocked = false;
+            listeners["wheel"]({ target: main, deltaY: 120, cancelable: true, preventDefault: function() { wheelBlocked = true; } });
+
+            var dmResult = {
+                dmReelAttr: htmlEl.getAttribute("data-reelless-dm-reel"),
+                hasStealthStyle: Boolean(global.document.getElementById("reelless-stealth-style")),
+                nextBtnHidden: nextBtn.style.display === "none",
+                secondVideoHidden: video2Wrap.style.display === "none",
+                firstVideoVisible: video1Wrap.style.display !== "none",
+                selectBlockedOnCaption: selectBlockedOnCaption,
+                selectAllowedOnInput: selectAllowedOnInput,
+                wheelBlocked: wheelBlocked
+            };
+
+            // Now navigate to Search results and verify Reels tab is hidden
+            global.window.location.pathname = "/explore/search/keyword/";
+            global.document.referrer = "https://www.instagram.com/";
+            window.__reellessRunPass(true);
+
+            console.log(JSON.stringify({
+                dm: dmResult,
+                searchReelsTabHidden: searchReelsTab.style.display === "none"
+            }));
+        """.trimIndent()
+
+        val tempFile = File.createTempFile("reelless_dm_lock_test", ".js")
+        try {
+            tempFile.writeText(harness)
+            val process = ProcessBuilder(nodeBinary, tempFile.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exit = process.waitFor()
+            assertEquals("Node DM lock execution failed: $output", 0, exit)
+            assertTrue("Expected dmReelAttr=true in: $output", output.contains("\"dmReelAttr\":\"true\""))
+            assertTrue("Expected hasStealthStyle=true in: $output", output.contains("\"hasStealthStyle\":true"))
+            assertTrue("Expected nextBtnHidden=true in: $output", output.contains("\"nextBtnHidden\":true"))
+            assertTrue("Expected secondVideoHidden=true in: $output", output.contains("\"secondVideoHidden\":true"))
+            assertTrue("Expected firstVideoVisible=true in: $output", output.contains("\"firstVideoVisible\":true"))
+            assertTrue("Expected selectBlockedOnCaption=true in: $output", output.contains("\"selectBlockedOnCaption\":true"))
+            assertTrue("Expected selectAllowedOnInput=true in: $output", output.contains("\"selectAllowedOnInput\":true"))
+            assertTrue("Expected wheelBlocked=true in: $output", output.contains("\"wheelBlocked\":true"))
+            assertTrue("Expected searchReelsTabHidden=true in: $output", output.contains("\"searchReelsTabHidden\":true"))
+        } finally {
+            tempFile.delete()
         }
     }
 }

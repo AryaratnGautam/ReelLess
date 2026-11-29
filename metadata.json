@@ -1,6 +1,6 @@
 {
-  "name": "ReelLess",
-  "description": "A focused Instagram website experience with local Reels filtering inside a dedicated Android WebView.",
+  "name": "Instagram",
+  "description": "Instagram mobile client.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
