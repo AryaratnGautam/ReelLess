@@ -37,7 +37,6 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMANAGER" ]; then
-            chmod +x "$SDKMANAGER"
             set +o pipefail
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi

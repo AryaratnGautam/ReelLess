@@ -2,6 +2,7 @@ package com.example.ui.browser
 
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.webkit.WebView
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
@@ -136,9 +137,13 @@ fun BrowserScreen(
             launchExternalBrowser(context, InstagramNavigationPolicy.INSTAGRAM_HOME_URL)
         },
         webViewFactory = { ctx ->
-            viewModel.attachWebView(ctx) ?: WebView(ctx)
+            viewModel.attachWebView(ctx) ?: View(ctx)
         },
-        webViewRelease = { view -> viewModel.detachWebView(view) },
+        webViewRelease = { view ->
+            if (view is WebView) {
+                viewModel.detachWebView(view)
+            }
+        },
         modifier = modifier,
     )
 }
@@ -152,8 +157,8 @@ fun BrowserScreenContent(
     onConfirmExternalUrl: (String) -> Unit,
     onDismissExternalUrl: () -> Unit,
     onOpenInstagramExternalFallback: () -> Unit,
-    webViewFactory: (Context) -> WebView,
-    webViewRelease: (WebView) -> Unit,
+    webViewFactory: (Context) -> View,
+    webViewRelease: (View) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
