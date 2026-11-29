@@ -16,16 +16,16 @@ concurrency:
 
 jobs:
   build-debug-apk:
-    name: Lint, Test & Build Debug APK
+    name: Build APK, Lint & Test
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -34,37 +34,31 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Set up Gradle and cache dependencies
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.3.1"
 
-      - name: Prepare debug keystore and Gradle wrapper
+      - name: Prepare debug keystore and Gradle command
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
+              tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             else
               keytool -genkeypair -v -keystore debug.keystore -storepass android \
                 -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
                 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
-          if [ ! -f ./gradlew ] || [ ! -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            gradle wrapper --gradle-version 9.3.1
+          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
           fi
-          chmod +x ./gradlew
-
-      - name: Run Android lint
-        id: lint
-        run: ./gradlew --no-daemon :app:lintDebug
-
-      - name: Run unit tests
-        id: tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
 
       - name: Build debug APK
         id: build
-        run: ./gradlew --no-daemon :app:assembleDebug
+        run: ${{ env.GRADLE_CMD }} --no-daemon :app:assembleDebug
 
       - name: Upload debug APK
         if: success()
@@ -74,6 +68,14 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Run Android lint
+        id: lint
+        run: ${{ env.GRADLE_CMD }} --no-daemon :app:lintDebug
+
+      - name: Run unit tests
+        id: tests
+        run: ${{ env.GRADLE_CMD }} --no-daemon :app:testDebugUnitTest
 
       - name: Upload test and lint reports on failure
         if: failure()
@@ -91,8 +93,8 @@ jobs:
         run: |
           {
             echo "## ReelLess Android Build Summary"
+            echo "- **Debug APK Build**: ${{ steps.build.outcome }}"
             echo "- **Android Lint**: ${{ steps.lint.outcome }}"
             echo "- **Unit Tests**: ${{ steps.tests.outcome }}"
-            echo "- **Debug APK Build**: ${{ steps.build.outcome }}"
             echo "- **Artifact**: \`reelless-debug-apk-${{ github.run_number }}\` (\`app/build/outputs/apk/debug/*.apk\`)"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReelLess — Instagram Web Without Reels for Android</title>
+  <meta name="description" content="Download ReelLess for Android. Open Instagram's website directly in a hardened, chrome-free WebView with Reels hidden locally on your device.">
+  <meta property="og:title" content="ReelLess for Android">
+  <meta property="og:description" content="A minimal Android WebView companion for Instagram that filters Reels locally while keeping posts, Stories, and DMs.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/reelless-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="ReelLess Home">
+        <img src="assets/reelless-icon.png" alt="ReelLess app icon" width="36" height="36" class="brand-icon">
+        <span class="brand-name">ReelLess</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Filtering</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">How to Install</a>
+        <a id="nav-releases-link" href="#download" class="nav-cta">Releases</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="dot" aria-hidden="true"></span>
+            Android 8.0+ &middot; Independent WebView Companion
+          </div>
+          <h1>Instagram without the Reels rabbit hole.</h1>
+          <p class="hero-subtitle">
+            ReelLess opens <strong>instagram.com</strong> directly inside a clean, chrome-free Android WebView and hides Reels navigation, feed cards, Explore tiles, and direct Reel links locally on your device.
+          </p>
+
+          <div class="cta-row" id="download">
+            <a id="download-apk-btn" href="#releases-card" class="btn btn-primary" aria-live="polite">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span id="download-apk-label">Download Latest APK</span>
+            </a>
+            <a id="all-releases-btn" href="https://github.com" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+              View GitHub Releases
+            </a>
+          </div>
+
+          <div id="release-meta" class="release-meta-pill">
+            <span class="mono" id="release-status-text">Checking GitHub Releases for the latest APK&hellip;</span>
+          </div>
+
+          <p class="hero-disclaimer">
+            Independent utility. Not affiliated with, endorsed by, or sponsored by Meta Platforms or Instagram.
+          </p>
+        </div>
+
+        <div class="hero-preview" aria-hidden="true">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="app-toast">
+                <span class="toast-dot"></span>
+                Reels hidden locally
+              </div>
+              <div class="mock-insta-bar">
+                <span class="mock-wordmark">Instagram</span>
+                <div class="mock-icons">
+                  <span class="mock-circle"></span>
+                  <span class="mock-circle"></span>
+                </div>
+              </div>
+              <div class="mock-stories">
+                <div class="story-item"><span class="story-ring"></span><span class="story-label">Stories</span></div>
+                <div class="story-item"><span class="story-ring"></span><span class="story-label">Friends</span></div>
+                <div class="story-item"><span class="story-ring"></span><span class="story-label">Photos</span></div>
+                <div class="story-item"><span class="story-ring"></span><span class="story-label">Updates</span></div>
+              </div>
+              <div class="mock-post-card">
+                <div class="mock-post-head">
+                  <span class="mock-avatar"></span>
+                  <div class="mock-lines">
+                    <span class="line short"></span>
+                    <span class="line tiny"></span>
+                  </div>
+                </div>
+                <div class="mock-photo">
+                  <div class="photo-sun"></div>
+                  <div class="photo-hill"></div>
+                </div>
+                <div class="mock-post-foot">
+                  <span>Photos &amp; normal video kept</span>
+                </div>
+              </div>
+              <div class="mock-filtered-slot">
+                <span>Reel card skipped cleanly</span>
+              </div>
+              <div class="mock-tune-fab" title="ReelLess Settings">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"/>
+                  <line x1="4" y1="10" x2="4" y2="3"/>
+                  <line x1="12" y1="21" x2="12" y2="12"/>
+                  <line x1="12" y1="8" x2="12" y2="3"/>
+                  <line x1="20" y1="21" x2="20" y2="16"/>
+                  <line x1="20" y1="12" x2="20" y2="3"/>
+                  <line x1="1" y1="14" x2="7" y2="14"/>
+                  <line x1="9" y1="8" x2="15" y2="8"/>
+                  <line x1="17" y1="16" x2="23" y2="16"/>
+                </svg>
+              </div>
+              <div class="mock-bottom-nav">
+                <span class="nav-dot active"></span>
+                <span class="nav-dot"></span>
+                <span class="nav-dot removed" title="Reels removed"></span>
+                <span class="nav-dot"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="release-section" id="releases-card">
+      <div class="container">
+        <div class="release-card">
+          <div class="release-card-top">
+            <div>
+              <span class="section-label">Latest Release</span>
+              <h2 id="release-title">Loading latest release info&hellip;</h2>
+            </div>
+            <span id="release-badge" class="status-badge">GitHub Releases</span>
+          </div>
+          <div class="release-details-grid">
+            <div class="detail-box">
+              <span class="detail-label">APK File</span>
+              <span class="detail-value mono" id="release-file">&mdash;</span>
+            </div>
+            <div class="detail-box">
+              <span class="detail-label">Version</span>
+              <span class="detail-value mono" id="release-version">&mdash;</span>
+            </div>
+            <div class="detail-box">
+              <span class="detail-label">Size</span>
+              <span class="detail-value mono" id="release-size">&mdash;</span>
+            </div>
+            <div class="detail-box">
+              <span class="detail-label">Published</span>
+              <span class="detail-value mono" id="release-date">&mdash;</span>
+            </div>
+          </div>
+          <p id="release-notes" class="release-notes">
+            When an APK release is published in the GitHub repository, the download button above automatically links directly to the APK asset.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Focused Browsing</span>
+          <h2>Chrome-free Instagram, minus Reels</h2>
+          <p>No URL bar, no browser tabs, no artificial home wrapper. Launch directly into Instagram with local DOM and route filtering.</p>
+        </div>
+
+        <div class="compare-grid">
+          <article class="compare-card keep">
+            <div class="card-badge keep-badge">Kept Intact</div>
+            <h3>What stays normal</h3>
+            <ul>
+              <li>Direct launch into <code>www.instagram.com</code></li>
+              <li>Home feed photo &amp; carousel posts</li>
+              <li>Regular non-Reel video posts &amp; Stories</li>
+              <li>Direct Messages, Search, &amp; Profiles</li>
+              <li>Safe Android system photo picker for uploads</li>
+              <li>Persistent Instagram login cookies across restarts</li>
+            </ul>
+          </article>
+
+          <article class="compare-card filtered">
+            <div class="card-badge filter-badge">Hidden Locally</div>
+            <h3>What ReelLess filters</h3>
+            <ul>
+              <li>Reels navigation buttons &amp; profile Reels tabs</li>
+              <li>Feed Reels cards &amp; suggested Reels shelves</li>
+              <li>Explore grid Reels tiles</li>
+              <li>Direct <code>/reel/</code> and <code>/reels/</code> URLs (redirected home)</li>
+              <li>Dynamic SPA route &amp; infinite-scroll insertions</li>
+              <li>Instantly reversible via the in-app Settings switch</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="privacy-section" id="privacy">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Security &amp; Privacy</span>
+          <h2>Built like a minimal security utility</h2>
+          <p>Your Instagram session stays strictly between your device&rsquo;s WebView and Instagram over HTTPS.</p>
+        </div>
+
+        <div class="pillars-grid">
+          <article class="pillar-card">
+            <h3>Zero Analytics or Servers</h3>
+            <p>No Firebase, no telemetry, no ad SDKs, and no third-party backend. Preferences live only in on-device DataStore.</p>
+          </article>
+          <article class="pillar-card">
+            <h3>Hardened HTTPS WebView</h3>
+            <p>Cleartext HTTP and mixed content are disabled, file URLs are blocked, and zero JavaScript bridges are exposed.</p>
+          </article>
+          <article class="pillar-card">
+            <h3>INTERNET Permission Only</h3>
+            <p>Does not ask for storage, contacts, camera, or location permissions. Uploads use Android&rsquo;s zero-permission picker.</p>
+          </article>
+          <article class="pillar-card">
+            <h3>One-Tap Session Reset</h3>
+            <p>Reload Instagram, clear website cache only, or wipe all cookies and sign out cleanly from Settings anytime.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="install-section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Sideload Guide</span>
+          <h2>Install on Android in 3 steps</h2>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num mono">01</span>
+            <h3>Download the APK</h3>
+            <p>Tap <strong>Download Latest APK</strong> at the top of this page on your Android phone (Android 8.0 Oreo or newer).</p>
+          </article>
+          <article class="step-card">
+            <span class="step-num mono">02</span>
+            <h3>Allow App Install</h3>
+            <p>Open the downloaded <code>.apk</code> file. When Android prompts, enable <em>Install unknown apps</em> for your browser or Files app.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-num mono">03</span>
+            <h3>Acknowledge &amp; Browse</h3>
+            <p>Confirm the one-time first-launch notice, sign into Instagram normally, and adjust filter controls via the small bottom-right Settings button.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>ReelLess</strong> &mdash; Independent Android WebView companion for Instagram.
+        <p class="footer-note">
+          Not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram. Website layout updates on Instagram may occasionally affect filtering selectors.
+        </p>
+      </div>
+      <div class="footer-links">
+        <a id="footer-repo-link" href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a id="footer-releases-link" href="https://github.com" target="_blank" rel="noopener noreferrer">Releases</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
