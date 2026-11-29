@@ -293,4 +293,194 @@ class HtmlFixtureFilterTest {
             tempFile.delete()
         }
     }
+
+    @Test
+    fun `filter engine preserves login pages and containers with form inputs`() {
+        val nodeBinary = runCatching {
+            val p = ProcessBuilder("node", "--version").start()
+            if (p.waitFor() == 0) "node" else null
+        }.getOrNull() ?: return
+
+        val filterJs = ReelsFilterScript.buildDocumentStartScript(FilterSettings())
+        val harness = """
+            function makeNode(tag, attrs, parent) {
+                var el = {
+                    tagName: tag.toUpperCase(),
+                    _attrs: Object.assign({}, attrs || {}),
+                    children: [],
+                    parentElement: parent || null,
+                    style: {
+                        display: "",
+                        setProperty: function(k, v) { if (k === "display") this.display = v; },
+                        removeProperty: function(k) { if (k === "display") this.display = ""; }
+                    },
+                    getAttribute: function(k) { return this._attrs.hasOwnProperty(k) ? this._attrs[k] : null; },
+                    setAttribute: function(k, v) { this._attrs[k] = String(v); },
+                    hasAttribute: function(k) { return this._attrs.hasOwnProperty(k); },
+                    removeAttribute: function(k) { delete this._attrs[k]; },
+                    closest: function() { return null; },
+                    querySelector: function(sel) {
+                        var list = this.querySelectorAll(sel);
+                        return list.length ? list[0] : null;
+                    },
+                    querySelectorAll: function(sel) {
+                        var out = [];
+                        var sels = sel.split(",").map(function(s) { return s.trim().toLowerCase(); });
+                        function walk(n) {
+                            for (var i = 0; i < n.children.length; i++) {
+                                var c = n.children[i];
+                                for (var j = 0; j < sels.length; j++) {
+                                    if (sels[j] === "form" && c.tagName === "FORM") { out.push(c); break; }
+                                    if (sels[j] === "input" && c.tagName === "INPUT") { out.push(c); break; }
+                                    if (sels[j] === "a[href]" && c.tagName === "A" && c.hasAttribute("href")) { out.push(c); break; }
+                                }
+                                walk(c);
+                            }
+                        }
+                        walk(this);
+                        return out;
+                    }
+                };
+                if (parent) parent.children.push(el);
+                return el;
+            }
+
+            var body = makeNode("body", {}, null);
+            var loginWrapper = makeNode("div", { id: "mount_0_0_abc" }, body);
+            var form = makeNode("form", {}, loginWrapper);
+            makeNode("input", { name: "username" }, form);
+            makeNode("a", { href: "https://www.instagram.com/reels/" }, loginWrapper);
+
+            global.window = {
+                location: {
+                    protocol: "https:",
+                    hostname: "www.instagram.com",
+                    origin: "https://www.instagram.com",
+                    pathname: "/accounts/login/",
+                    replace: function() {}
+                },
+                addEventListener: function() {},
+                history: { pushState: function() {}, replaceState: function() {} }
+            };
+            global.document = {
+                readyState: "complete",
+                documentElement: body,
+                body: body,
+                querySelectorAll: function(sel) { return body.querySelectorAll(sel); },
+                addEventListener: function() {}
+            };
+
+            $filterJs
+            console.log(JSON.stringify({
+                initialized: window.__reellessState.initialized,
+                wrapperHidden: loginWrapper.style.display === "none",
+                formHidden: form.style.display === "none"
+            }));
+        """.trimIndent()
+
+        val tempFile = File.createTempFile("reelless_auth_test", ".js")
+        try {
+            tempFile.writeText(harness)
+            val process = ProcessBuilder(nodeBinary, tempFile.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exit = process.waitFor()
+            assertEquals("Node auth fixture execution failed: $output", 0, exit)
+            assertTrue(output.contains("\"initialized\":true"))
+            assertTrue(output.contains("\"wrapperHidden\":false"))
+            assertTrue(output.contains("\"formHidden\":false"))
+        } finally {
+            tempFile.delete()
+        }
+
+        val rootLandingHarness = """
+            function makeNode(tag, attrs, parent) {
+                var el = {
+                    tagName: tag.toUpperCase(),
+                    _attrs: Object.assign({}, attrs || {}),
+                    children: [],
+                    parentElement: parent || null,
+                    style: {
+                        display: "",
+                        setProperty: function(k, v) { if (k === "display") this.display = v; },
+                        removeProperty: function(k) { if (k === "display") this.display = ""; }
+                    },
+                    getAttribute: function(k) { return this._attrs.hasOwnProperty(k) ? this._attrs[k] : null; },
+                    setAttribute: function(k, v) { this._attrs[k] = String(v); },
+                    hasAttribute: function(k) { return this._attrs.hasOwnProperty(k); },
+                    removeAttribute: function(k) { delete this._attrs[k]; },
+                    closest: function() { return null; },
+                    querySelector: function(sel) {
+                        var list = this.querySelectorAll(sel);
+                        return list.length ? list[0] : null;
+                    },
+                    querySelectorAll: function(sel) {
+                        var out = [];
+                        var sels = sel.split(",").map(function(s) { return s.trim().toLowerCase(); });
+                        function walk(n) {
+                            for (var i = 0; i < n.children.length; i++) {
+                                var c = n.children[i];
+                                for (var j = 0; j < sels.length; j++) {
+                                    if (sels[j] === "a[href]" && c.tagName === "A" && c.hasAttribute("href")) { out.push(c); break; }
+                                    if (sels[j] === 'a[href*="/accounts/login"]' && c.tagName === "A" && (c.getAttribute("href") || "").indexOf("/accounts/login") >= 0) { out.push(c); break; }
+                                }
+                                walk(c);
+                            }
+                        }
+                        walk(this);
+                        return out;
+                    }
+                };
+                if (parent) parent.children.push(el);
+                return el;
+            }
+
+            var body = makeNode("body", {}, null);
+            var presentationWrapper = makeNode("div", { role: "presentation" }, body);
+            makeNode("a", { href: "https://www.instagram.com/accounts/login/" }, presentationWrapper);
+            makeNode("a", { href: "https://www.instagram.com/reels/" }, presentationWrapper);
+
+            global.window = {
+                location: {
+                    protocol: "https:",
+                    hostname: "www.instagram.com",
+                    origin: "https://www.instagram.com",
+                    pathname: "/",
+                    replace: function() {}
+                },
+                addEventListener: function() {},
+                history: { pushState: function() {}, replaceState: function() {} }
+            };
+            global.document = {
+                readyState: "complete",
+                documentElement: body,
+                body: body,
+                querySelector: function(sel) { return body.querySelector(sel); },
+                querySelectorAll: function(sel) { return body.querySelectorAll(sel); },
+                addEventListener: function() {}
+            };
+
+            $filterJs
+            console.log(JSON.stringify({
+                initialized: window.__reellessState.initialized,
+                presentationHidden: presentationWrapper.style.display === "none"
+            }));
+        """.trimIndent()
+
+        val rootTemp = File.createTempFile("reelless_root_login_test", ".js")
+        try {
+            rootTemp.writeText(rootLandingHarness)
+            val process = ProcessBuilder(nodeBinary, rootTemp.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exit = process.waitFor()
+            assertEquals("Node root landing execution failed: $output", 0, exit)
+            assertTrue(output.contains("\"initialized\":true"))
+            assertTrue(output.contains("\"presentationHidden\":false"))
+        } finally {
+            rootTemp.delete()
+        }
+    }
 }

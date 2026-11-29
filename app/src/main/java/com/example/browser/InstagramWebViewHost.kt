@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.SystemClock
@@ -282,12 +283,31 @@ class InstagramWebViewHost(
             )
 
             val created = WebView(contextWrapper).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setBackgroundColor(Color.WHITE)
+
                 settings.apply {
-                    // JavaScript & DOM storage are required by Instagram's web application.
+                    // JavaScript and DOM storage are required by Instagram's web application.
                     javaScriptEnabled = true
                     domStorageEnabled = true
 
-                    // Strict security controls: block mixed content, file/content URIs, and popups.
+                    // Use a standard mobile Chrome User-Agent without the '; wv)' embedded WebView
+                    // marker so Instagram/Meta web login and SSO do not break or trigger app walls.
+                    val defaultUa = userAgentString ?: ""
+                    if (defaultUa.isNotBlank()) {
+                        userAgentString = defaultUa
+                            .replace("; wv)", ")")
+                            .replace("Version/4.0 ", "")
+                    }
+
+                    // Strict security controls: block mixed content and file/content URIs.
+                    // Route window.open / target="_blank" through this WebView's shouldOverrideUrlLoading
+                    // so Instagram/Meta auth popups work without blank child windows.
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     allowFileAccess = false
                     allowContentAccess = false
@@ -295,8 +315,8 @@ class InstagramWebViewHost(
                     allowFileAccessFromFileURLs = false
                     @Suppress("DEPRECATION")
                     allowUniversalAccessFromFileURLs = false
-                    javaScriptCanOpenWindowsAutomatically = false
-                    setSupportMultipleWindows(true)
+                    javaScriptCanOpenWindowsAutomatically = true
+                    setSupportMultipleWindows(false)
                     useWideViewPort = true
                     loadWithOverviewMode = true
                 }
@@ -326,10 +346,10 @@ class InstagramWebViewHost(
                     )
                 }
 
-                // Least permissive cookie behavior supporting normal Instagram login sessions.
+                // Support Instagram + Meta cross-subdomain/auth cookies required during web login & 2FA.
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.setAcceptCookie(true)
-                cookieManager.setAcceptThirdPartyCookies(this, false)
+                cookieManager.setAcceptThirdPartyCookies(this, true)
 
                 // No addJavascriptInterface(): untrusted web content cannot invoke native code.
 
@@ -425,6 +445,10 @@ class InstagramWebViewHost(
                     )
                 ) {
                     is NavigationDecision.AllowInWebView -> false
+                    is NavigationDecision.LoadSafeFallback -> {
+                        view?.post { view.loadUrl(decision.url) }
+                        true
+                    }
                     is NavigationDecision.RedirectReelToHome -> {
                         onReelRouteRedirected(view, decision.redirectUrl)
                         true
@@ -442,19 +466,21 @@ class InstagramWebViewHost(
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 val allowedHost = InstagramNavigationPolicy.extractAllowedHost(url)
+                val authHost = InstagramNavigationPolicy.extractAuthHost(url)
                 diagnosticsRepository.recordOriginStatus(
-                    if (allowedHost != null) {
-                        OriginStatus.AllowedInstagram(allowedHost)
-                    } else {
-                        OriginStatus.BlockedOrExternal
+                    when {
+                        allowedHost != null -> OriginStatus.AllowedInstagram(allowedHost)
+                        authHost != null -> OriginStatus.AllowedInstagram(authHost)
+                        else -> OriginStatus.BlockedOrExternal
                     }
                 )
                 _snapshot.update {
                     it.copy(
                         isLoading = true,
                         error = null,
+                        filterWarning = if (authHost != null) false else it.filterWarning,
                         rendererUnresponsive = false,
-                        currentAllowedHost = allowedHost,
+                        currentAllowedHost = allowedHost ?: authHost,
                         canGoBack = view?.canGoBack() ?: false,
                     )
                 }
@@ -464,12 +490,15 @@ class InstagramWebViewHost(
                 super.doUpdateVisitedHistory(view, url, isReload)
                 val targetView = view ?: return
                 val allowedHost = InstagramNavigationPolicy.extractAllowedHost(url)
+                val authHost = InstagramNavigationPolicy.extractAuthHost(url)
                 if (allowedHost != null) {
                     diagnosticsRepository.recordOriginStatus(OriginStatus.AllowedInstagram(allowedHost))
+                } else if (authHost != null) {
+                    diagnosticsRepository.recordOriginStatus(OriginStatus.AllowedInstagram(authHost))
                 }
                 _snapshot.update {
                     it.copy(
-                        currentAllowedHost = allowedHost,
+                        currentAllowedHost = allowedHost ?: authHost,
                         canGoBack = targetView.canGoBack(),
                     )
                 }
@@ -484,8 +513,10 @@ class InstagramWebViewHost(
                 } else if (allowedHost != null) {
                     targetView.evaluateJavascript(
                         ReelsFilterScript.buildUpdateConfigScript(currentSettings),
-                    ) {
-                        refreshDiagnosticsFromPage(targetView)
+                    ) { result ->
+                        if (result == "true") {
+                            refreshDiagnosticsFromPage(targetView)
+                        }
                     }
                 }
             }
@@ -495,17 +526,23 @@ class InstagramWebViewHost(
                 flushCookies()
 
                 val allowedHost = InstagramNavigationPolicy.extractAllowedHost(url)
+                val authHost = InstagramNavigationPolicy.extractAuthHost(url)
                 _snapshot.update {
                     it.copy(
                         isLoading = false,
                         progress = 100,
-                        currentAllowedHost = allowedHost,
+                        filterWarning = if (authHost != null) false else it.filterWarning,
+                        currentAllowedHost = allowedHost ?: authHost,
                         canGoBack = targetView.canGoBack(),
                     )
                 }
 
                 if (allowedHost == null) {
-                    diagnosticsRepository.recordOriginStatus(OriginStatus.BlockedOrExternal)
+                    if (authHost != null) {
+                        diagnosticsRepository.recordOriginStatus(OriginStatus.AllowedInstagram(authHost))
+                    } else {
+                        diagnosticsRepository.recordOriginStatus(OriginStatus.BlockedOrExternal)
+                    }
                     return
                 }
 

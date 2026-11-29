@@ -27,7 +27,7 @@ object ReelsDetectionRules {
 
     /** Explicit card containers in feed, Explore grid, and profile grids. */
     const val CARD_CLOSEST_SELECTOR =
-        """article, [role="presentation"], [data-reelless-card]"""
+        """article, [data-reelless-card]"""
 
     /** Shelf/recommendation sections (e.g., Suggested Reels carousel) in feed. */
     const val SHELF_CLOSEST_SELECTOR =
@@ -38,8 +38,21 @@ object ReelsDetectionRules {
         var NON_USER_SEGMENTS = {
             p: true, stories: true, direct: true, explore: true,
             accounts: true, about: true, developer: true, legal: true,
-            privacy: true, safety: true, api: true, oauth: true, challenge: true
+            privacy: true, safety: true, api: true, oauth: true, challenge: true,
+            login: true, checkpoint: true
         };
+
+        function isAuthPath(rawPath) {
+            if (!rawPath || typeof rawPath !== "string") return false;
+            var clean = rawPath.split("?")[0].split("#")[0].toLowerCase();
+            return clean.indexOf("/accounts") === 0 ||
+                clean.indexOf("/login") === 0 ||
+                clean.indexOf("/challenge") === 0 ||
+                clean.indexOf("/checkpoint") === 0 ||
+                clean.indexOf("/two_factor") === 0 ||
+                clean.indexOf("/consent") === 0 ||
+                clean.indexOf("/oauth") === 0;
+        }
 
         function isReelsPath(rawPath) {
             if (!rawPath || typeof rawPath !== "string") return false;

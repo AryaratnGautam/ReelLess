@@ -85,4 +85,96 @@ class InstagramNavigationPolicyTest {
             ) is NavigationDecision.RejectUnsafeUrl
         )
     }
+
+    @Test
+    fun `allows https instagram and meta auth hosts during login redirects`() {
+        assertEquals(
+            NavigationDecision.AllowInWebView("accountscenter.instagram.com"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://accountscenter.instagram.com/profiles/",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            NavigationDecision.AllowInWebView("m.facebook.com"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://m.facebook.com/login.php",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            NavigationDecision.AllowInWebView("accounts.meta.com"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://accounts.meta.com/",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            NavigationDecision.AllowInWebView("l.instagram.com"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://l.instagram.com/login/",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            NavigationDecision.AllowInWebView("mbasic.facebook.com"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://mbasic.facebook.com/login/",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ),
+        )
+        assertTrue(
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "https://evil-instagram.com/login",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ) is NavigationDecision.RejectUnsafeUrl
+        )
+        assertTrue(
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = "http://m.facebook.com/login.php",
+                blockDirectReelsRoutes = true,
+                hasUserGesture = false,
+            ) is NavigationDecision.RejectUnsafeUrl
+        )
+    }
+
+    @Test
+    fun `loads validated https instagram login fallback from intent urls and rejects unsafe ones`() {
+        val safeIntent =
+            "intent://instagram.com/#Intent;scheme=https;package=com.instagram.android;" +
+                "S.browser_fallback_url=https%3A%2F%2Fwww.instagram.com%2Faccounts%2Flogin%2F;end"
+        assertEquals(
+            NavigationDecision.LoadSafeFallback("https://www.instagram.com/accounts/login/"),
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = safeIntent,
+                blockDirectReelsRoutes = true,
+                hasUserGesture = true,
+            ),
+        )
+
+        val noFallbackIntent = "intent://instagram.com/#Intent;package=com.instagram.android;end"
+        assertTrue(
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = noFallbackIntent,
+                blockDirectReelsRoutes = true,
+                hasUserGesture = true,
+            ) is NavigationDecision.RejectUnsafeUrl
+        )
+
+        val externalFallbackIntent =
+            "intent://evil.com/#Intent;S.browser_fallback_url=https%3A%2F%2Fevil.com%2Fphish;end"
+        assertTrue(
+            InstagramNavigationPolicy.evaluateTopLevelNavigation(
+                url = externalFallbackIntent,
+                blockDirectReelsRoutes = true,
+                hasUserGesture = true,
+            ) is NavigationDecision.RejectUnsafeUrl
+        )
+    }
 }

@@ -112,12 +112,25 @@ object ReelsFilterScript {
                 function isSafeContainer(candidate) {
                     if (!candidate || !candidate.tagName) return false;
                     var tag = candidate.tagName.toLowerCase();
-                    if (tag === "body" || tag === "html" || tag === "main" || tag === "nav" || tag === "header" || tag === "aside") {
+                    if (tag === "body" || tag === "html" || tag === "main" || tag === "nav" || tag === "header" || tag === "footer" || tag === "aside" || tag === "form") {
                         return false;
                     }
-                    var role = (candidate.getAttribute("role") || "").toLowerCase();
-                    if (role === "feed" || role === "main" || role === "navigation" || role === "tablist") {
+                    var elId = (candidate.getAttribute && candidate.getAttribute("id")) || "";
+                    if (elId.indexOf("mount_") === 0 || elId === "react-root") {
                         return false;
+                    }
+                    var role = ((candidate.getAttribute && candidate.getAttribute("role")) || "").toLowerCase();
+                    if (role === "feed" || role === "main" || role === "navigation" || role === "tablist" || role === "dialog" || role === "alertdialog" || role === "banner" || role === "contentinfo" || role === "region") {
+                        return false;
+                    }
+                    // Never hide any wrapper containing structural landmarks or login/input/dialog controls.
+                    if (candidate.querySelector) {
+                        var hasProtectedDescendant = candidate.querySelector(
+                            'form, input, textarea, [role="dialog"], [role="alertdialog"], nav, header, footer, main, [role="navigation"], [role="tablist"], [role="feed"], a[href*="/accounts/login"], a[href*="/accounts/emailsignup"]'
+                        );
+                        if (hasProtectedDescendant) {
+                            return false;
+                        }
                     }
                     // Fail open if container wraps ordinary posts or Stories alongside a Reel link.
                     var anchors = candidate.querySelectorAll("a[href]");
@@ -151,7 +164,7 @@ object ReelsFilterScript {
                             var path = resolveSameSitePathname(anchors[i].getAttribute("href"));
                             if (path && !isReelsPath(path)) {
                                 var segs = path.split("/").filter(function(s) { return s.length > 0; });
-                                if (segs.length > 1) {
+                                if (segs.length === 0 || segs.length > 1 || NON_USER_SEGMENTS[segs[0].toLowerCase()]) {
                                     distinctNonReelContent++;
                                 }
                             }
@@ -209,9 +222,24 @@ object ReelsFilterScript {
                         if (checkRouteAndRedirectIfNeeded()) return;
                         if (!document.body && !document.documentElement) return;
 
-                        if (forceReconcile) {
+                        // Never hide DOM elements on login, signup, 2FA, challenge, or OAuth flows.
+                        if (isAuthPath(window.location && window.location.pathname)) {
+                            restoreElements("nav");
+                            restoreElements("card");
+                            window.__reellessState.initialized = true;
+                            window.__reellessState.lastError = "";
+                            return;
+                        }
+
+                        var hasLoginUi = Boolean(
+                            document.querySelector &&
+                            document.querySelector('form input[name="username"], form input[name="password"], input[type="password"], a[href*="/accounts/login"]')
+                        );
+                        var allowHideCards = Boolean(cfg.hideCards) && !hasLoginUi;
+
+                        if (forceReconcile || hasLoginUi) {
                             if (!cfg.hideNav) restoreElements("nav");
-                            if (!cfg.hideCards) restoreElements("card");
+                            if (!allowHideCards) restoreElements("card");
                         }
 
                         var newlyHidden = 0;
@@ -233,7 +261,7 @@ object ReelsFilterScript {
                                     }
                                 }
                             } else {
-                                if (cfg.hideCards) {
+                                if (allowHideCards) {
                                     if (maybeHidePureReelsShelf(a)) {
                                         newlyHidden++;
                                     } else {
@@ -284,34 +312,37 @@ object ReelsFilterScript {
                 }
 
                 function attachObservers() {
-                    if (!window.__reellessObserverAttached && typeof MutationObserver !== "undefined" && document.documentElement) {
-                        window.__reellessObserverAttached = true;
-                        var observer = new MutationObserver(function(mutations) {
-                            for (var i = 0; i < mutations.length; i++) {
-                                if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
-                                    schedulePass();
-                                    return;
+                    try {
+                        if (!window.__reellessObserverAttached && typeof MutationObserver !== "undefined" && document.documentElement) {
+                            window.__reellessObserverAttached = true;
+                            var observer = new MutationObserver(function(mutations) {
+                                for (var i = 0; i < mutations.length; i++) {
+                                    if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+                                        schedulePass();
+                                        return;
+                                    }
                                 }
-                            }
-                        });
-                        observer.observe(document.documentElement, { childList: true, subtree: true });
-                    }
+                            });
+                            observer.observe(document.documentElement, { childList: true, subtree: true });
+                        }
 
-                    if (!window.__reellessHistoryPatched && window.history) {
-                        window.__reellessHistoryPatched = true;
-                        var origPush = window.history.pushState;
-                        var origReplace = window.history.replaceState;
-                        window.history.pushState = function() {
-                            var res = origPush.apply(this, arguments);
-                            schedulePass();
-                            return res;
-                        };
-                        window.history.replaceState = function() {
-                            var res = origReplace.apply(this, arguments);
-                            schedulePass();
-                            return res;
-                        };
-                        window.addEventListener("popstate", schedulePass);
+                        if (!window.__reellessHistoryPatched && window.history) {
+                            window.__reellessHistoryPatched = true;
+                            var origPush = window.history.pushState;
+                            var origReplace = window.history.replaceState;
+                            window.history.pushState = function() {
+                                var res = origPush.apply(this, arguments);
+                                schedulePass();
+                                return res;
+                            };
+                            window.history.replaceState = function() {
+                                var res = origReplace.apply(this, arguments);
+                                schedulePass();
+                                return res;
+                            };
+                            window.addEventListener("popstate", schedulePass);
+                        }
+                    } catch (_err) {
                     }
                 }
 
