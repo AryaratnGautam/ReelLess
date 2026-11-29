@@ -1,0 +1,82 @@
+<resources>
+    <string name="app_name">ReelLess</string>
+
+    <!-- Common -->
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_settings">Open ReelLess settings</string>
+    <string name="cd_dismiss">Dismiss notice</string>
+    <string name="cd_app_emblem">ReelLess emblem</string>
+
+    <!-- First-launch disclosure (shown once) -->
+    <string name="disclosure_title">Welcome to ReelLess</string>
+    <string name="disclosure_subtitle">An unofficial, distraction-reduced web companion for Instagram.</string>
+    <string name="disclosure_body_affiliation">ReelLess displays Instagram\u2019s website (www.instagram.com) inside a dedicated Android WebView and hides identifiable Reels elements locally on your device. It is an independent utility and is not affiliated with, endorsed by, or sponsored by Meta or Instagram.</string>
+    <string name="disclosure_body_privacy">Your Instagram sign-in and account data are handled solely by Instagram\u2019s website. ReelLess never collects passwords, browsing history, analytics, or ads, and stores filter preferences only on this device.</string>
+    <string name="disclosure_continue">Continue to Instagram</string>
+
+    <!-- Direct WebView / Instagram experience -->
+    <string name="browser_blocked_notice">Reels are hidden in ReelLess</string>
+    <string name="browser_filter_warning">Reels filtering may be limited on this page</string>
+    <string name="browser_renderer_unresponsive">Instagram page became unresponsive. Tap Reload in Settings or wait.</string>
+    <string name="browser_open_external">Open in external browser (unfiltered)</string>
+    <string name="browser_error_title">Could not load Instagram</string>
+    <string name="browser_error_timeout">Loading Instagram timed out. Check your connection and try again.</string>
+    <string name="browser_error_webview_init">Android System WebView could not be initialized on this device.</string>
+    <string name="browser_error_renderer_crashed">The WebView renderer stopped repeatedly while loading this page.</string>
+    <string name="browser_error_retry">Retry</string>
+    <string name="browser_error_settings">Settings</string>
+    <string name="browser_external_dialog_title">Open external link?</string>
+    <string name="browser_external_dialog_body">This link goes outside instagram.com and will open in your device\u2019s browser. Content outside ReelLess is not filtered.</string>
+    <string name="browser_external_dialog_confirm">Open in browser</string>
+    <string name="browser_external_dialog_cancel">Stay in ReelLess</string>
+    <string name="browser_login_limit_note">Instagram controls embedded WebView sign-in. If sign-in is restricted on this device, opening Instagram in your external browser is unfiltered.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">ReelLess Settings</string>
+    <string name="settings_master_title">Reels filtering</string>
+    <string name="settings_master_desc">Hide identifiable Reels navigation, feed, Explore, and profile elements, and block direct Reels routes.</string>
+    <string name="settings_filters_advanced_header">Filter controls</string>
+    <string name="settings_hide_nav_title">Hide Reels navigation</string>
+    <string name="settings_hide_nav_desc">Hide Reels links, icons, and labels in navigation bars.</string>
+    <string name="settings_hide_cards_title">Hide Reels in feed, Explore &amp; profiles</string>
+    <string name="settings_hide_cards_desc">Hide confidently identified Reels cards and profile Reels tabs while keeping regular posts, photos, Stories, and DMs.</string>
+    <string name="settings_block_routes_title">Block direct Reels routes</string>
+    <string name="settings_block_routes_desc">Redirect direct /reel/ and /reels/ URLs back to Instagram home.</string>
+    <string name="settings_show_notice_title">Show redirect notice</string>
+    <string name="settings_show_notice_desc">Briefly show a notice when a direct Reel route is blocked.</string>
+
+    <string name="settings_status_header">Filtering status</string>
+    <string name="settings_status_active">Filtering active</string>
+    <string name="settings_status_paused">Filtering disabled</string>
+    <string name="settings_status_warning">Filtering warning</string>
+    <string name="settings_status_not_loaded">Waiting for Instagram page load</string>
+
+    <string name="settings_actions_header">Instagram session &amp; cache</string>
+    <string name="settings_reload_instagram">Reload Instagram</string>
+    <string name="settings_clear_cache">Clear website cache</string>
+    <string name="settings_clear_cache_desc">Removes cached images and scripts while keeping your Instagram login cookies.</string>
+    <string name="settings_clear_cookies">Clear website cookies and session</string>
+    <string name="settings_clear_cookies_desc">Deletes cookies, site storage, and cache. This signs you out of Instagram.</string>
+    <string name="settings_clear_dialog_title">Clear cookies and sign out?</string>
+    <string name="settings_clear_dialog_body">This removes Instagram cookies, site storage, and cache from ReelLess. You will be signed out and will need to log in again on Instagram\u2019s website.</string>
+    <string name="settings_clear_dialog_confirm">Clear session</string>
+    <string name="settings_clear_dialog_cancel">Cancel</string>
+    <string name="settings_cache_cleared_snackbar">Website cache cleared.</string>
+    <string name="settings_session_cleared_snackbar">Website cookies and session cleared. You have been signed out.</string>
+
+    <string name="settings_info_header">Privacy &amp; About</string>
+    <string name="settings_privacy_row">Privacy information</string>
+    <string name="settings_privacy_row_desc">How ReelLess handles your data and Instagram session</string>
+    <string name="settings_about_title">About ReelLess</string>
+    <string name="settings_about_body">ReelLess is an independent, unofficial web companion that displays Instagram\u2019s website inside a local Android WebView. It is not affiliated with, endorsed by, or sponsored by Meta or Instagram. DOM filtering relies on conservative page heuristics and cannot guarantee permanent removal if Instagram updates its site.</string>
+    <string name="settings_version_label">App version</string>
+
+    <!-- Privacy screen -->
+    <string name="privacy_title">Privacy Information</string>
+    <string name="privacy_local_title">Local-only preferences</string>
+    <string name="privacy_local_body">Your filtering switches and first-launch acknowledgement are stored strictly on your device using Android Preferences DataStore. Nothing is synced to the cloud.</string>
+    <string name="privacy_instagram_title">Instagram handles your account</string>
+    <string name="privacy_instagram_body">Sign-in, cookies, messages, and website content are handled directly between your WebView and Instagram over HTTPS. ReelLess never reads, collects, stores, or transmits passwords, usernames, messages, or browsing history.</string>
+    <string name="privacy_zero_telemetry_title">Zero tracking &amp; minimal permissions</string>
+    <string name="privacy_zero_telemetry_body">ReelLess contains no analytics SDKs, no advertising SDKs, and no third-party servers. It requests INTERNET permission only and uses Android\u2019s system picker when you upload a photo or file on Instagram.</string>
+</resources>
