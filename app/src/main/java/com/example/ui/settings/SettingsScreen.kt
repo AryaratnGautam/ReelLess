@@ -424,6 +424,7 @@ private fun FilterSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .testTag(switchTag)
             .toggleable(
                 value = checked,
                 onValueChange = onCheckedChange,
@@ -451,7 +452,6 @@ private fun FilterSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = null,
-            modifier = Modifier.testTag(switchTag),
         )
     }
 }

@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class ReelLessUiTest {
 
     @get:Rule
@@ -47,7 +47,7 @@ class ReelLessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("first_launch_disclosure").assertIsDisplayed()
-        composeRule.onNodeWithTag("disclosure_continue_button").performClick()
+        composeRule.onNodeWithTag("disclosure_continue_button").performScrollTo().performClick()
         assertTrue(continued)
     }
 
@@ -155,9 +155,9 @@ class ReelLessUiTest {
                     uiState = BrowserUiState(
                         isLoading = false,
                         error = BrowserError.Timeout,
-                        filterWarning = true,
+                        filterWarning = false,
                         showBlockedNoticeBanner = true,
-                        pendingExternalUrl = "https://example.com/",
+                        pendingExternalUrl = null,
                     ),
                     onRetryClick = { retried = true },
                     onOpenSettings = { openedSettings = true },
@@ -173,11 +173,39 @@ class ReelLessUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("browser_error_state").assertIsDisplayed()
         composeRule.onNodeWithTag("blocked_reels_notice").assertIsDisplayed()
-        composeRule.onNodeWithTag("external_link_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("browser_retry_button").performClick()
         assertTrue(retried)
         composeRule.onNodeWithTag("open_settings_button").performClick()
         assertTrue(openedSettings)
+    }
+
+    @Test
+    fun browserScreen_showsExternalLinkDialogWhenPendingUrlPresent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var confirmedUrl: String? = null
+        composeRule.setContent {
+            ReelLessTheme {
+                BrowserScreenContent(
+                    uiState = BrowserUiState(
+                        isLoading = false,
+                        error = BrowserError.Timeout,
+                        pendingExternalUrl = "https://example.com/",
+                    ),
+                    onRetryClick = {},
+                    onOpenSettings = {},
+                    onDismissBlockedNotice = {},
+                    onConfirmExternalUrl = { confirmedUrl = it },
+                    onDismissExternalUrl = {},
+                    onOpenInstagramExternalFallback = {},
+                    webViewFactory = { WebView(context) },
+                    webViewRelease = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("external_link_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Open in browser").performClick()
+        assertEquals("https://example.com/", confirmedUrl)
     }
 
     @Test
@@ -188,8 +216,8 @@ class ReelLessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Local-only preferences").assertIsDisplayed()
-        composeRule.onNodeWithText("Instagram handles your account").assertIsDisplayed()
-        composeRule.onNodeWithText("Zero tracking & minimal permissions").assertIsDisplayed()
+        composeRule.onNodeWithText("Local-only preferences").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Instagram handles your account").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Zero tracking & minimal permissions").performScrollTo().assertIsDisplayed()
     }
 }
